@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildExternalPaylinkUrl,
+  classifyPaymentRequestCleanup,
   computePaymentFee,
+  DEPOSIT_PENDING_EXPIRY_MS,
   detectCameroonOperator,
   FapshiProvider,
   mapFapshiStatus,
@@ -264,5 +266,49 @@ test('computePaymentFee adds 3.5% on top for deposits and keeps withdrawals free
   await assert.rejects(
     () => mismatched.requestDeposit({ requestId: 'r-mismatch', amount: 104, currency: 'XAF', phone: '670000000', direction: 'deposit' }),
     /Sandbox key/,
+  );
+});
+
+test('classifyPaymentRequestCleanup deletes uninitiated errors and expires stale pending deposits', () => {
+  const now = Date.UTC(2026, 10, 30, 12, 0, 0);
+  assert.equal(
+    classifyPaymentRequestCleanup({ direction: 'deposit', status: 'pending', provider_reference: null, transaction_id: null }, now),
+    'delete',
+  );
+  assert.equal(
+    classifyPaymentRequestCleanup({
+      direction: 'deposit',
+      status: 'pending',
+      provider_reference: 'fap_1',
+      created_at: new Date(now - 5 * 60_000).toISOString(),
+    }, now),
+    'keep',
+  );
+  assert.equal(
+    classifyPaymentRequestCleanup({
+      direction: 'deposit',
+      status: 'pending',
+      provider_reference: 'fap_1',
+      created_at: new Date(now - DEPOSIT_PENDING_EXPIRY_MS - 1000).toISOString(),
+    }, now),
+    'expire',
+  );
+  assert.equal(
+    classifyPaymentRequestCleanup({
+      direction: 'deposit',
+      status: 'failed',
+      provider_reference: 'fap_1',
+      created_at: new Date(now - 60 * 60_000).toISOString(),
+    }, now),
+    'keep',
+  );
+  assert.equal(
+    classifyPaymentRequestCleanup({
+      direction: 'withdrawal',
+      status: 'pending',
+      provider_reference: 'fap_w1',
+      created_at: new Date(now - 60 * 60_000).toISOString(),
+    }, now),
+    'keep',
   );
 });

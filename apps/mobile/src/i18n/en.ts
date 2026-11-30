@@ -69,6 +69,8 @@ const base = {
     invalidAmount: 'Enter a whole amount above zero.', minAmount: 'Minimum amount is 100 FCFA.', success: 'Request created.',
     feeLabel: 'Processing fee ({{percent}}%)', feeFreeLabel: 'Processing fee', feeFreeValue: 'Free (0 FCFA)',
     netCredit: 'Credited to wallet', totalToPay: 'Total to pay', netReceive: 'You receive',
+    dailyLimit: 'Daily wallet limit reached. Please try again tomorrow.',
+    removePending: 'Remove',
     providerUnavailable: 'Payment service is temporarily unavailable. Please try again.',
     status: { pending: 'Pending', processing: 'Processing', succeeded: 'Successful', failed: 'Failed', reversed: 'Reversed' },
     kind: { deposit: 'Deposit', withdrawal: 'Withdrawal', vault_transfer: 'Vault transfer', vault_release: 'Vault release', group_contribution: 'Group contribution', group_release: 'Group release', reversal: 'Reversal', adjustment: 'Adjustment' },

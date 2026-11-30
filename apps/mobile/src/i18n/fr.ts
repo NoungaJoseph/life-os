@@ -75,6 +75,8 @@ const base: Deep<BaseCatalog> = {
     invalidAmount: 'Saisissez un montant entier supérieur à zéro.', minAmount: 'Le montant minimum est de 100 FCFA.', success: 'Demande créée.',
     feeLabel: 'Frais de traitement ({{percent}} %)', feeFreeLabel: 'Frais de traitement', feeFreeValue: 'Gratuit (0 FCFA)',
     netCredit: 'Crédité au portefeuille', totalToPay: 'Total à payer', netReceive: 'Vous recevez',
+    dailyLimit: 'Limite quotidienne du portefeuille atteinte. Veuillez réessayer demain.',
+    removePending: 'Supprimer',
     providerUnavailable: 'Le service de paiement est temporairement indisponible. Veuillez réessayer.',
     status: { pending: 'En attente', processing: 'En cours', succeeded: 'Réussie', failed: 'Échouée', reversed: 'Annulée' },
     kind: { deposit: 'Versement', withdrawal: 'Retrait', vault_transfer: 'Versement au Coffre', vault_release: 'Déblocage du Coffre', group_contribution: 'Contribution au groupe', group_release: 'Déblocage du groupe', reversal: 'Annulation', adjustment: 'Ajustement' },

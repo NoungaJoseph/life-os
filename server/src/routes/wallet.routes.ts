@@ -4,7 +4,7 @@ import { adminClient } from '../config/supabase';
 import { env } from '../config/env';
 import { validate } from '../middleware/validate';
 import { activePaymentGateway, fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
-import { computePaymentFee } from '../services/payments';
+import { classifyPaymentRequestCleanup, computePaymentFee } from '../services/payments';
 import { postMoney, settlePayment, walletContext } from '../services/wallet-ledger';
 import { buildHostedPaylinkUrl, resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -36,7 +36,19 @@ walletRouter.get('/wallet/transactions', validate(transactionListQuery, 'query')
     if (error.code === 'PGRST205' || /transactions/i.test(error.message)) return ok(res, [], { page, pageSize, total: 0 });
     throw new AppError(500,'WALLET_ERROR',error.message);
   }
-  const ids=(data??[]).map((row:any)=>row.id);const requests=ids.length?await adminClient.from('payment_requests').select('transaction_id,status').in('transaction_id',ids):{data:[]};const paymentStatus=new Map((requests.data??[]).map((row:any)=>[row.transaction_id,row.status]));ok(res,(data??[]).map((row:any)=>({...row,status:paymentStatus.get(row.id)??row.status})),{page,pageSize,total:count??0});
+  const visible = (data ?? []).filter((row: any) => {
+    if (!kind && (row.kind === 'adjustment' || row.kind === 'reversal') && row.metadata?.payment_request_id) {
+      return false;
+    }
+    if (!status && row.status === 'reversed') {
+      return false;
+    }
+    return true;
+  });
+  const ids = visible.map((row: any) => row.id);
+  const requests = ids.length ? await adminClient.from('payment_requests').select('transaction_id,status').in('transaction_id', ids) : { data: [] };
+  const paymentStatus = new Map((requests.data ?? []).map((row: any) => [row.transaction_id, row.status]));
+  ok(res, visible.map((row: any) => ({ ...row, status: paymentStatus.get(row.id) ?? row.status })), { page, pageSize, total: count ?? 0 });
 }));
 
 walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {
@@ -63,12 +75,66 @@ walletRouter.get('/wallet/payments', asyncHandler(async (req, res) => {
     .select('*')
     .eq('user_id', req.userId!)
     .order('created_at', { ascending: false })
-    .limit(20);
+    .limit(30);
   if (error) {
     if (error.code === 'PGRST205' || /payment_requests/i.test(error.message)) return ok(res, []);
     throw new AppError(500, 'WALLET_ERROR', error.message);
   }
-  ok(res, (data ?? []).map((row: any) => ({ ...row, paylink_url: resolvePaylinkUrl(req, row) })));
+
+  const cleaned: any[] = [];
+  for (const row of data ?? []) {
+    const action = classifyPaymentRequestCleanup(row);
+    if (action === 'delete') {
+      await adminClient.from('payment_requests').delete().eq('id', row.id);
+      continue;
+    }
+    if (action === 'expire') {
+      let current = row;
+      try {
+        current = await syncPaymentRequest(row);
+      } catch {
+        /* provider status lookup failed; expire stale pending deposit below */
+      }
+      if (current.status === 'pending' || current.status === 'processing') {
+        const failedAt = new Date().toISOString();
+        const { data: expiredRow } = await adminClient
+          .from('payment_requests')
+          .update({ status: 'failed', failure_code: 'EXPIRED', completed_at: failedAt })
+          .eq('id', row.id)
+          .select()
+          .maybeSingle();
+        current = expiredRow ?? { ...row, status: 'failed', failure_code: 'EXPIRED', completed_at: failedAt };
+      }
+      cleaned.push(current);
+      continue;
+    }
+    cleaned.push(row);
+  }
+
+  ok(res, cleaned.map((row: any) => {
+    const paylinkUrl = resolvePaylinkUrl(req, row);
+    return { ...row, ...(paylinkUrl ? { paylink_url: paylinkUrl } : {}) };
+  }));
+}));
+
+walletRouter.delete('/wallet/payments/:id', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await adminClient
+    .from('payment_requests')
+    .select('*')
+    .eq('id', req.params.id)
+    .eq('user_id', req.userId!)
+    .maybeSingle();
+  if (error) throw new AppError(500, 'WALLET_ERROR', error.message);
+  if (!data) throw notFound('Payment request not found');
+  if (data.status === 'succeeded') {
+    throw badRequest('Completed payments cannot be removed');
+  }
+  if (data.direction === 'withdrawal' && (data.status === 'pending' || data.status === 'processing') && data.transaction_id) {
+    throw badRequest('Pending withdrawal is still being processed');
+  }
+  const del = await adminClient.from('payment_requests').delete().eq('id', data.id).eq('user_id', req.userId!);
+  if (del.error) throw new AppError(500, 'WALLET_ERROR', del.error.message);
+  ok(res, { deleted: true });
 }));
 
 walletRouter.post('/wallet/payments/:id/sync', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
@@ -81,13 +147,47 @@ walletRouter.post('/wallet/payments/:id/sync', validate(uuidParam, 'params'), as
   if (error) throw new AppError(500, 'WALLET_ERROR', error.message);
   if (!data) throw notFound('Payment request not found');
   const updated = await syncPaymentRequest(data);
-  ok(res, { ...updated, paylink_url: resolvePaylinkUrl(req, updated) });
+  const paylinkUrl = resolvePaylinkUrl(req, updated);
+  ok(res, { ...updated, ...(paylinkUrl ? { paylink_url: paylinkUrl } : {}) });
 }));
+
+async function ensureWithdrawalHoldAccount(userId: string, walletId: string) {
+  const existing = await adminClient
+    .from('ledger_accounts')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('code', 'withdrawal_hold')
+    .eq('currency', 'XAF')
+    .maybeSingle();
+  if (existing.data) return existing.data;
+  if (existing.error) throw new AppError(500, 'WALLET_ERROR', existing.error.message);
+
+  const createdAccount = await adminClient
+    .from('ledger_accounts')
+    .insert({ user_id: userId, wallet_id: walletId, code: 'withdrawal_hold', kind: 'hold', currency: 'XAF', locked: true })
+    .select()
+    .single();
+  if (!createdAccount.error && createdAccount.data) return createdAccount.data;
+  if (createdAccount.error?.code === '23505') {
+    const retry = await adminClient
+      .from('ledger_accounts')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('code', 'withdrawal_hold')
+      .eq('currency', 'XAF')
+      .single();
+    if (retry.data) return retry.data;
+  }
+  throw new AppError(500, 'WALLET_ERROR', createdAccount.error?.message ?? 'Could not prepare withdrawal hold');
+}
 
 async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   const idempotencyKey=key(req); const body=paymentRequestSchema.parse(req.body); const userId=req.userId!;
   const existing=await adminClient.from('payment_requests').select('*').eq('user_id',userId).eq('direction',direction).eq('idempotency_key',idempotencyKey).maybeSingle();
-  if(existing.data) return { ...existing.data, paylink_url: resolvePaylinkUrl(req, existing.data) };
+  if(existing.data) {
+    const paylinkUrl = resolvePaylinkUrl(req, existing.data);
+    return { ...existing.data, ...(paylinkUrl ? { paylink_url: paylinkUrl } : {}) };
+  }
   const feePercent = direction === 'deposit' ? env.DEPOSIT_FEE_PERCENT : env.WITHDRAWAL_FEE_PERCENT;
   let fee;
   try {
@@ -97,6 +197,17 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   }
   const gateway = activePaymentGateway(body.provider);
   const flow = gateway === 'fapshi' ? fapshiConfig().flow : 'paylink';
+  if (direction === 'withdrawal' && gateway === 'fapshi') {
+    if (!fapshiConfig().payoutEnabled) {
+      throw new AppError(503, 'PROVIDER_UNAVAILABLE', 'Withdrawals are not activated yet on your payment account');
+    }
+    if (fee.netAmount < 100) {
+      throw badRequest('Minimum withdrawal amount is 100 XAF');
+    }
+    if (fee.netAmount > 500000) {
+      throw badRequest('Maximum withdrawal per transaction is 500,000 XAF');
+    }
+  }
   const initialMetadata = {
     wallet_amount: fee.walletAmount,
     fee_percent: fee.feePercent,
@@ -110,9 +221,22 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   const inserted=await adminClient.from('payment_requests').insert({user_id:userId,wallet_id:wallet.id,idempotency_key:idempotencyKey,provider:body.provider,direction,amount:body.amount,currency:'XAF',phone:body.phone,metadata:initialMetadata}).select().single(); if(inserted.error) throw new AppError(500,'PAYMENT_ERROR',inserted.error.message);
   let hold: any=null;
   if(direction==='withdrawal'){
-    const up=await adminClient.from('ledger_accounts').upsert({user_id:userId,wallet_id:wallet.id,code:'withdrawal_hold',kind:'hold',currency:'XAF',locked:true},{onConflict:'user_id,code,currency'}).select().single(); if(up.error) throw new AppError(500,'WALLET_ERROR',up.error.message); hold=up.data;
-    try { const tx=await postMoney(userId,`${idempotencyKey}:hold`,'withdrawal',body.amount,[{account_id:own.id,amount:-body.amount},{account_id:hold.id,amount:body.amount}],{stage:'hold',payment_request_id:inserted.data.id,...initialMetadata}); await adminClient.from('payment_requests').update({transaction_id:tx.id}).eq('id',inserted.data.id); inserted.data.transaction_id=tx.id; }
-    catch(e){ await adminClient.from('payment_requests').update({status:'failed',failure_code:'HOLD_FAILED',completed_at:new Date().toISOString()}).eq('id',inserted.data.id); throw e; }
+    try {
+      hold = await ensureWithdrawalHoldAccount(userId, wallet.id);
+      const tx = await postMoney(
+        userId,
+        `${idempotencyKey}:hold`,
+        'withdrawal',
+        body.amount,
+        [{ account_id: own.id, amount: -body.amount }, { account_id: hold.id, amount: body.amount }],
+        { stage: 'hold', payment_request_id: inserted.data.id, ...initialMetadata },
+      );
+      await adminClient.from('payment_requests').update({ transaction_id: tx.id }).eq('id', inserted.data.id);
+      inserted.data.transaction_id = tx.id;
+    } catch (e) {
+      await adminClient.from('payment_requests').delete().eq('id', inserted.data.id);
+      throw e;
+    }
   }
   const provider = paymentProvider(body.provider);
   const redirectUrl = buildHostedPaylinkUrl(req, String(inserted.data.id));
@@ -143,7 +267,12 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
       { err: (e as Error).message, direction, provider: body.provider, mode: env.PAYMENTS_MODE },
       'Payment provider request failed',
     );
-    if (direction === 'withdrawal') await settlePayment(inserted.data, 'failed');
+    if (direction === 'withdrawal') {
+      await settlePayment(inserted.data, 'failed');
+      await adminClient.from('payment_requests').update({ failure_code: 'PROVIDER_FAILED' }).eq('id', inserted.data.id);
+    } else {
+      await adminClient.from('payment_requests').delete().eq('id', inserted.data.id);
+    }
     throw new AppError(503, 'PROVIDER_UNAVAILABLE', (e as Error).message);
   }
   const nextMetadata = {

@@ -73,6 +73,9 @@ export async function settlePayment(request: any, status: 'succeeded' | 'failed'
         [{ account_id: hold.id, amount: -request.amount }, { account_id: own.id, amount: request.amount }],
         { payment_request_id: request.id },
       );
+      if (request.transaction_id) {
+        await adminClient.from('transactions').update({ status: 'reversed' }).eq('id', request.transaction_id);
+      }
     }
   }
   const { data, error } = await adminClient.from('payment_requests').update({ status, transaction_id: request.transaction_id, completed_at: new Date().toISOString() }).eq('id', request.id).select().single();

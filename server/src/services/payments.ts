@@ -96,6 +96,36 @@ export function computePaymentFee(
   };
 }
 
+export const DEPOSIT_PENDING_EXPIRY_MS = 30 * 60 * 1000;
+
+export type PendingCleanupAction = 'delete' | 'expire' | 'keep';
+
+export function classifyPaymentRequestCleanup(
+  row: {
+    direction: string;
+    status: string;
+    provider_reference?: string | null;
+    transaction_id?: string | null;
+    created_at?: string | null;
+  },
+  nowMs = Date.now(),
+): PendingCleanupAction {
+  if (!row.provider_reference && !row.transaction_id) {
+    return 'delete';
+  }
+  if (
+    row.direction === 'deposit' &&
+    (row.status === 'pending' || row.status === 'processing') &&
+    row.created_at
+  ) {
+    const createdMs = Date.parse(row.created_at);
+    if (Number.isFinite(createdMs) && nowMs - createdMs >= DEPOSIT_PENDING_EXPIRY_MS) {
+      return 'expire';
+    }
+  }
+  return 'keep';
+}
+
 export function mapNkwaStatus(raw: unknown): PaymentStatus {
   const s = String(raw ?? '').trim().toUpperCase();
   if (s === 'SUCCESSFUL' || s === 'COMPLETE' || s === 'COMPLETED' || s === 'SUCCEEDED') return 'succeeded';

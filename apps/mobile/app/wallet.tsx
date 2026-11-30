@@ -139,6 +139,15 @@ export default function WalletScreen() {
     onError: (e) => setMessage(errorMessage(e, t)),
   });
 
+  const deletePayment = useMutation({
+    mutationFn: (id: string) => api(`/wallet/payments/${id}`, { method: 'DELETE' }),
+    onSuccess: (_res, id) => {
+      if (activePayment?.id === id) setActivePayment(null);
+      void refreshWallet();
+    },
+    onError: (e) => setMessage(errorMessage(e, t)),
+  });
+
   useEffect(() => {
     if (!activePayment || (activePayment.status !== 'pending' && activePayment.status !== 'processing')) {
       return;
@@ -195,7 +204,7 @@ export default function WalletScreen() {
 
   const detected = detectCameroonProvider(phone);
   const pendingPayments = (payments.data ?? []).filter(
-    (p) => (p.status === 'pending' || p.status === 'processing') && p.id !== activePayment?.id,
+    (p) => (p.status === 'pending' || p.status === 'processing') && Boolean(p.provider_reference) && p.id !== activePayment?.id,
   );
 
   if (wallet.isLoading) return <Loading />;
@@ -382,6 +391,15 @@ export default function WalletScreen() {
                     onPress={() => syncPayment.mutate(item.id)}
                   />
                 </View>
+                {item.direction === 'deposit' && (
+                  <Button
+                    title={t('wallet.removePending')}
+                    variant="ghost"
+                    icon="trash-outline"
+                    loading={deletePayment.isPending && deletePayment.variables === item.id}
+                    onPress={() => deletePayment.mutate(item.id)}
+                  />
+                )}
               </Row>
             </Card>
           ))}

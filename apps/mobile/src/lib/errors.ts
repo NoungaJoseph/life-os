@@ -21,6 +21,7 @@ export function errorMessage(e: unknown, t: TFunction): string {
       case 'AI_NOT_CONFIGURED': return t('common.errors.aiOff');
       case 'GOAL_LOCKED': return t('savings.lockedError');
       case 'INSUFFICIENT_FUNDS': return t('savings.notEnoughWallet');
+      case 'DAILY_LIMIT': return t('wallet.dailyLimit');
       case 'PROVIDER_UNAVAILABLE': return e.message || t('wallet.providerUnavailable');
     }
   }
