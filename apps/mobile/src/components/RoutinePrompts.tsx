@@ -44,13 +44,31 @@ export function RoutinePrompts({ active }: { active: boolean }) {
   const [tick, setTick] = useState(() => Date.now());
   const [customMeal, setCustomMeal] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [permReady, setPermReady] = useState(false);
 
   useEffect(() => {
     void loadRoutineState();
   }, []);
 
-  const syncAllRoutines = () =>
-    syncRoutineNotifications({
+  useEffect(() => {
+    if (!active || !routine.loaded) return;
+    let cancelled = false;
+    void (async () => {
+      const perm = await ensureLocalNotificationPermission({ requestIfNeeded: true, onceOnly: true });
+      if (cancelled || perm !== 'granted') return;
+      setPermReady(true);
+      await Promise.all([
+        syncEveningCheckinNotification(t('eveningCheckin.notifTitle'), t('eveningCheckin.notifBody')),
+        enablePush().catch(() => undefined),
+      ]);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, routine.loaded]);
+
+  useEffect(() => {
+    if (!active || !routine.loaded) return;
+    void syncRoutineNotifications({
       channelName: t('ui.push.channel'),
       morningTitle: t('routine.notif.morningTitle'),
       morningBody: t('routine.notif.morningBody'),
@@ -63,30 +81,10 @@ export function RoutinePrompts({ active }: { active: boolean }) {
       monthlyTitle: t('routine.notif.monthlyTitle'),
       monthlyBody: t('routine.notif.monthlyBody'),
     });
-
-  useEffect(() => {
-    if (!active || !routine.loaded) return;
-    let cancelled = false;
-    void (async () => {
-      const perm = await ensureLocalNotificationPermission({ requestIfNeeded: true, onceOnly: true });
-      if (cancelled || perm !== 'granted') return;
-      await Promise.all([
-        syncAllRoutines(),
-        syncEveningCheckinNotification(t('eveningCheckin.notifTitle'), t('eveningCheckin.notifBody')),
-        enablePush().catch(() => undefined),
-      ]);
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, routine.loaded]);
-
-  useEffect(() => {
-    if (!active || !routine.loaded) return;
-    void syncAllRoutines();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     active,
     routine.loaded,
+    permReady,
     routine.morningEnabled,
     routine.morningTime,
     routine.mealsEnabled,
@@ -145,7 +143,7 @@ export function RoutinePrompts({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || !eventsQ.data) return;
     void syncCalendarEventNotifications(eventsQ.data, makeEventReminderCopy(t));
-  }, [active, eventsQ.data, t]);
+  }, [active, permReady, eventsQ.data, t]);
   const mealTimes = {
     breakfast: routine.breakfastTime,
     lunch: routine.lunchTime,

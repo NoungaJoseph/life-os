@@ -9,13 +9,16 @@ import { Platform } from 'react-native';
 import { buildEventReminderSchedule, EventReminderOffset } from './eventRemindersLogic';
 import {
   NOTIFICATION_CHANNEL_ID,
+  cancelScheduledMatching,
   configureNotifications,
   ensureLocalNotificationPermission,
   ensureNotificationChannel,
+  withNotificationLock,
 } from './notificationsSetup';
 import { CalendarEvent } from './types';
 
 const NOTIF_IDS_KEY = 'mylifeos:calendar-events:notif-ids';
+const EVENT_NOTIF_PREFIX = 'mylifeos:event:';
 
 export interface EventReminderCopy {
   channelName: string;
@@ -48,59 +51,67 @@ export function makeEventReminderCopy(t: TFunction): EventReminderCopy {
 }
 
 /** Sync local 1-week, 2-day, and 1-day notifications for upcoming calendar events. */
-export async function syncCalendarEventNotifications(
+export function syncCalendarEventNotifications(
   events: Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'location'>[],
   copy: EventReminderCopy,
   requestIfNeeded = false,
 ): Promise<'scheduled' | 'denied' | 'web'> {
-  if (Platform.OS === 'web') return 'web';
+  if (Platform.OS === 'web') return Promise.resolve('web');
   configureNotifications();
-  try {
-    const raw = await AsyncStorage.getItem(NOTIF_IDS_KEY);
-    if (raw) {
-      const oldIds = JSON.parse(raw) as string[];
-      if (Array.isArray(oldIds)) {
-        await Promise.all(oldIds.map((id) => cancelScheduledNotificationAsync(id).catch(() => undefined)));
+  return withNotificationLock('events', async () => {
+    try {
+      const raw = await AsyncStorage.getItem(NOTIF_IDS_KEY);
+      if (raw) {
+        const oldIds = JSON.parse(raw) as string[];
+        if (Array.isArray(oldIds)) {
+          await Promise.all(oldIds.map((id) => cancelScheduledNotificationAsync(id).catch(() => undefined)));
+        }
+        await AsyncStorage.removeItem(NOTIF_IDS_KEY);
       }
-      await AsyncStorage.removeItem(NOTIF_IDS_KEY);
-    }
 
-    const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
-    if (perm !== 'granted') return 'denied';
-    await ensureNotificationChannel(copy.channelName);
+      await cancelScheduledMatching((req) => {
+        const data = req.content.data as { route?: string; kind?: string } | undefined;
+        return req.identifier.startsWith(EVENT_NOTIF_PREFIX) || (data?.route === '/(tabs)/planner' && data?.kind !== 'test');
+      });
 
-    const items = buildEventReminderSchedule(events, new Date());
-    const scheduledIds: string[] = [];
-    for (const item of items) {
-      const msg = copy.format(item.eventTitle, item.offsetDays);
-      try {
-        const id = await scheduleNotificationAsync({
-          content: {
-            title: msg.title,
-            body: msg.body,
-            sound: 'default',
-            data: {
-              route: '/(tabs)/planner',
-              date: item.eventDate,
-              eventId: item.eventId,
-              offsetDays: item.offsetDays,
+      const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
+      if (perm !== 'granted') return 'denied';
+      await ensureNotificationChannel(copy.channelName);
+
+      const items = buildEventReminderSchedule(events, new Date());
+      const scheduledIds: string[] = [];
+      for (const item of items) {
+        const msg = copy.format(item.eventTitle, item.offsetDays);
+        try {
+          const id = await scheduleNotificationAsync({
+            identifier: `${EVENT_NOTIF_PREFIX}${item.eventId}:${item.offsetDays}`,
+            content: {
+              title: msg.title,
+              body: msg.body,
+              sound: 'default',
+              data: {
+                route: '/(tabs)/planner',
+                date: item.eventDate,
+                eventId: item.eventId,
+                offsetDays: item.offsetDays,
+              },
             },
-          },
-          trigger: {
-            type: SchedulableTriggerInputTypes.DATE,
-            date: item.fireAt,
-            channelId: NOTIFICATION_CHANNEL_ID,
-          },
-        });
-        scheduledIds.push(id);
-      } catch {
-        /* continue scheduling remaining reminders if one trigger fails */
+            trigger: {
+              type: SchedulableTriggerInputTypes.DATE,
+              date: item.fireAt,
+              channelId: NOTIFICATION_CHANNEL_ID,
+            },
+          });
+          scheduledIds.push(id);
+        } catch {
+          /* continue scheduling remaining reminders if one trigger fails */
+        }
       }
-    }
 
-    await AsyncStorage.setItem(NOTIF_IDS_KEY, JSON.stringify(scheduledIds));
-    return 'scheduled';
-  } catch {
-    return 'denied';
-  }
+      await AsyncStorage.setItem(NOTIF_IDS_KEY, JSON.stringify(scheduledIds));
+      return 'scheduled';
+    } catch {
+      return 'denied';
+    }
+  });
 }

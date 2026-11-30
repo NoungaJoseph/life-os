@@ -1,23 +1,23 @@
 -- Family emergency savings is a shared pool, separate from each member's locked regular group share.
-create table public.family_savings_groups (
+create table if not exists public.family_savings_groups (
   id uuid primary key default gen_random_uuid(), creator_id uuid not null references public.profiles(id) on delete restrict,
   name text not null check(length(trim(name)) between 2 and 80), invite_code text not null unique,
   pool_account_id uuid not null unique references public.ledger_accounts(id) on delete restrict,
   created_at timestamptz not null default now()
 );
-create table public.family_savings_members (
+create table if not exists public.family_savings_members (
   group_id uuid not null references public.family_savings_groups(id) on delete restrict,
   user_id uuid not null references public.profiles(id) on delete restrict,
   adult_confirmed_at timestamptz not null,
   joined_at timestamptz not null default now(), primary key(group_id,user_id)
 );
-create table public.family_savings_contributions (
+create table if not exists public.family_savings_contributions (
   id uuid primary key default gen_random_uuid(), group_id uuid not null references public.family_savings_groups(id) on delete restrict,
   user_id uuid not null references public.profiles(id) on delete restrict,
   amount bigint not null check(amount>0), transaction_id uuid not null references public.transactions(id) on delete restrict,
   created_at timestamptz not null default now()
 );
-create table public.family_savings_requests (
+create table if not exists public.family_savings_requests (
   id uuid primary key default gen_random_uuid(), group_id uuid not null references public.family_savings_groups(id) on delete restrict,
   requester_id uuid not null references public.profiles(id) on delete restrict,
   approver_id uuid references public.profiles(id) on delete restrict,
@@ -26,8 +26,8 @@ create table public.family_savings_requests (
   created_at timestamptz not null default now(), reviewed_at timestamptz,
   check(approver_id is null or approver_id<>requester_id)
 );
-create index family_savings_members_user_idx on public.family_savings_members(user_id);
-create index family_savings_requests_group_idx on public.family_savings_requests(group_id,created_at desc);
+create index if not exists family_savings_members_user_idx on public.family_savings_members(user_id);
+create index if not exists family_savings_requests_group_idx on public.family_savings_requests(group_id,created_at desc);
 alter table public.family_savings_groups enable row level security;
 alter table public.family_savings_members enable row level security;
 alter table public.family_savings_contributions enable row level security;
@@ -37,9 +37,13 @@ create or replace function public.is_family_savings_member(p_group uuid) returns
 $$;
 revoke all on function public.is_family_savings_member(uuid) from public,anon;
 grant execute on function public.is_family_savings_member(uuid) to authenticated,service_role;
+drop policy if exists family_groups_read on public.family_savings_groups;
 create policy family_groups_read on public.family_savings_groups for select to authenticated using(public.is_family_savings_member(id));
+drop policy if exists family_members_read on public.family_savings_members;
 create policy family_members_read on public.family_savings_members for select to authenticated using(public.is_family_savings_member(group_id));
+drop policy if exists family_contributions_read on public.family_savings_contributions;
 create policy family_contributions_read on public.family_savings_contributions for select to authenticated using(public.is_family_savings_member(group_id));
+drop policy if exists family_requests_read on public.family_savings_requests;
 create policy family_requests_read on public.family_savings_requests for select to authenticated using(public.is_family_savings_member(group_id));
 revoke all on public.family_savings_groups,public.family_savings_members,public.family_savings_contributions,public.family_savings_requests from anon,authenticated;
 grant select on public.family_savings_groups,public.family_savings_members,public.family_savings_contributions,public.family_savings_requests to authenticated;

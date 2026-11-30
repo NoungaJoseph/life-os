@@ -9,9 +9,11 @@ import { Platform } from 'react-native';
 import { DEFAULT_CHECKIN_TIME, localDateKey, shouldPromptEveningCheckin } from './eveningCheckinLogic';
 import {
   NOTIFICATION_CHANNEL_ID,
+  cancelScheduledMatching,
   configureNotifications,
   ensureLocalNotificationPermission,
   ensureNotificationChannel,
+  withNotificationLock,
 } from './notificationsSetup';
 import { parseTime } from './timeInput';
 
@@ -142,40 +144,50 @@ export function isEveningPromptDue(s: EveningCheckinState, now = new Date()): bo
   });
 }
 
-export async function syncEveningCheckinNotification(title: string, body: string, requestIfNeeded = false): Promise<void> {
-  if (Platform.OS === 'web') return;
+export function syncEveningCheckinNotification(title: string, body: string, requestIfNeeded = false): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
   configureNotifications();
-  try {
-    const existingId = await AsyncStorage.getItem(NOTIF_ID_KEY);
-    if (existingId) {
-      await cancelScheduledNotificationAsync(existingId).catch(() => undefined);
-      await AsyncStorage.removeItem(NOTIF_ID_KEY);
+  return withNotificationLock('evening', async () => {
+    try {
+      const existingId = await AsyncStorage.getItem(NOTIF_ID_KEY);
+      if (existingId) {
+        await cancelScheduledNotificationAsync(existingId).catch(() => undefined);
+        await AsyncStorage.removeItem(NOTIF_ID_KEY);
+      }
+
+      // Wipe any orphaned duplicate evening check-in notifications from the OS scheduler.
+      await cancelScheduledMatching((req) => {
+        const route = (req.content.data as { route?: string } | undefined)?.route;
+        return req.identifier === 'mylifeos:evening-checkin' || route === '/evening-checkin';
+      });
+
+      const current = state.loaded ? state : await loadEveningCheckinState();
+      if (!current.enabled) return;
+
+      const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
+      if (perm !== 'granted') return;
+
+      await ensureNotificationChannel(title);
+
+      const parsed = parseTime(current.time) ?? { hour: 22, minute: 0 };
+      const id = await scheduleNotificationAsync({
+        identifier: 'mylifeos:evening-checkin',
+        content: {
+          title,
+          body,
+          sound: 'default',
+          data: { route: '/evening-checkin' },
+        },
+        trigger: {
+          type: SchedulableTriggerInputTypes.DAILY,
+          hour: parsed.hour,
+          minute: parsed.minute,
+          channelId: NOTIFICATION_CHANNEL_ID,
+        },
+      });
+      await AsyncStorage.setItem(NOTIF_ID_KEY, id);
+    } catch {
+      /* scheduling requires native permissions/build */
     }
-    const current = state.loaded ? state : await loadEveningCheckinState();
-    if (!current.enabled) return;
-
-    const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
-    if (perm !== 'granted') return;
-
-    await ensureNotificationChannel(title);
-
-    const parsed = parseTime(current.time) ?? { hour: 22, minute: 0 };
-    const id = await scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        sound: 'default',
-        data: { route: '/evening-checkin' },
-      },
-      trigger: {
-        type: SchedulableTriggerInputTypes.DAILY,
-        hour: parsed.hour,
-        minute: parsed.minute,
-        channelId: NOTIFICATION_CHANNEL_ID,
-      },
-    });
-    await AsyncStorage.setItem(NOTIF_ID_KEY, id);
-  } catch {
-    /* scheduling requires native permissions/build */
-  }
+  });
 }

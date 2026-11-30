@@ -9,9 +9,11 @@ import { Platform } from 'react-native';
 import { localDateKey } from './eveningCheckinLogic';
 import {
   NOTIFICATION_CHANNEL_ID,
+  cancelScheduledMatching,
   configureNotifications,
   ensureLocalNotificationPermission,
   ensureNotificationChannel,
+  withNotificationLock,
 } from './notificationsSetup';
 import { DEFAULT_ROUTINE_TIMES, MealSlot } from './routineLogic';
 import { parseTime } from './timeInput';
@@ -244,70 +246,81 @@ export interface RoutineNotificationCopy {
   monthlyBody: string;
 }
 
-export async function syncRoutineNotifications(copy: RoutineNotificationCopy, requestIfNeeded = false): Promise<'scheduled' | 'denied' | 'web'> {
-  if (Platform.OS === 'web') return 'web';
+export function syncRoutineNotifications(copy: RoutineNotificationCopy, requestIfNeeded = false): Promise<'scheduled' | 'denied' | 'web'> {
+  if (Platform.OS === 'web') return Promise.resolve('web');
   configureNotifications();
-  try {
-    const rawIds = await AsyncStorage.getItem(KEYS.notifIds);
-    if (rawIds) {
-      const oldIds = JSON.parse(rawIds) as string[];
-      if (Array.isArray(oldIds)) {
-        await Promise.all(oldIds.map((id) => cancelScheduledNotificationAsync(id).catch(() => undefined)));
+  return withNotificationLock('routine', async () => {
+    try {
+      const rawIds = await AsyncStorage.getItem(KEYS.notifIds);
+      if (rawIds) {
+        const oldIds = JSON.parse(rawIds) as string[];
+        if (Array.isArray(oldIds)) {
+          await Promise.all(oldIds.map((id) => cancelScheduledNotificationAsync(id).catch(() => undefined)));
+        }
+        await AsyncStorage.removeItem(KEYS.notifIds);
       }
-      await AsyncStorage.removeItem(KEYS.notifIds);
-    }
 
-    const current = state.loaded ? state : await loadRoutineState();
-    const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
-    if (perm !== 'granted') return 'denied';
+      // Wipe any orphaned duplicate routine alerts already sitting in the OS scheduler.
+      await cancelScheduledMatching((req) => {
+        const route = (req.content.data as { route?: string } | undefined)?.route;
+        return req.identifier.startsWith('mylifeos:routine:') || route === '/morning-plan' || route === '/review';
+      });
 
-    await ensureNotificationChannel(copy.channelName);
+      const current = state.loaded ? state : await loadRoutineState();
+      const perm = await ensureLocalNotificationPermission({ requestIfNeeded });
+      if (perm !== 'granted') return 'denied';
 
-    const scheduledIds: string[] = [];
+      await ensureNotificationChannel(copy.channelName);
 
-    if (current.morningEnabled) {
-      const m = parseTime(current.morningTime) ?? { hour: 7, minute: 0 };
-      try {
-        const id = await scheduleNotificationAsync({
-          content: { title: copy.morningTitle, body: copy.morningBody, sound: 'default', data: { route: '/morning-plan' } },
-          trigger: { type: SchedulableTriggerInputTypes.DAILY, hour: m.hour, minute: m.minute, channelId: NOTIFICATION_CHANNEL_ID },
-        });
-        scheduledIds.push(id);
-      } catch { /* continue scheduling other alerts */ }
-    }
+      const scheduledIds: string[] = [];
 
-    if (current.mealsEnabled) {
-      const meals: [MealSlot, string, string, string][] = [
-        ['breakfast', current.breakfastTime, copy.breakfastTitle, copy.breakfastBody],
-        ['lunch', current.lunchTime, copy.lunchTitle, copy.lunchBody],
-        ['dinner', current.dinnerTime, copy.dinnerTitle, copy.dinnerBody],
-      ];
-      for (const [slot, hhmm, title, body] of meals) {
-        const parsed = parseTime(hhmm);
-        if (!parsed) continue;
+      if (current.morningEnabled) {
+        const m = parseTime(current.morningTime) ?? { hour: 7, minute: 0 };
         try {
           const id = await scheduleNotificationAsync({
-            content: { title, body, sound: 'default', data: { route: '/morning-plan', meal: slot } },
-            trigger: { type: SchedulableTriggerInputTypes.DAILY, hour: parsed.hour, minute: parsed.minute, channelId: NOTIFICATION_CHANNEL_ID },
+            identifier: 'mylifeos:routine:morning',
+            content: { title: copy.morningTitle, body: copy.morningBody, sound: 'default', data: { route: '/morning-plan' } },
+            trigger: { type: SchedulableTriggerInputTypes.DAILY, hour: m.hour, minute: m.minute, channelId: NOTIFICATION_CHANNEL_ID },
           });
           scheduledIds.push(id);
         } catch { /* continue scheduling other alerts */ }
       }
-    }
 
-    if (current.monthlyReportEnabled) {
-      try {
-        const id = await scheduleNotificationAsync({
-          content: { title: copy.monthlyTitle, body: copy.monthlyBody, sound: 'default', data: { route: '/review', tab: 'report' } },
-          trigger: { type: SchedulableTriggerInputTypes.MONTHLY, day: 1, hour: 9, minute: 0, channelId: NOTIFICATION_CHANNEL_ID },
-        });
-        scheduledIds.push(id);
-      } catch { /* monthly calendar trigger fallback skipped safely */ }
-    }
+      if (current.mealsEnabled) {
+        const meals: [MealSlot, string, string, string][] = [
+          ['breakfast', current.breakfastTime, copy.breakfastTitle, copy.breakfastBody],
+          ['lunch', current.lunchTime, copy.lunchTitle, copy.lunchBody],
+          ['dinner', current.dinnerTime, copy.dinnerTitle, copy.dinnerBody],
+        ];
+        for (const [slot, hhmm, title, body] of meals) {
+          const parsed = parseTime(hhmm);
+          if (!parsed) continue;
+          try {
+            const id = await scheduleNotificationAsync({
+              identifier: `mylifeos:routine:meal:${slot}`,
+              content: { title, body, sound: 'default', data: { route: '/morning-plan', meal: slot } },
+              trigger: { type: SchedulableTriggerInputTypes.DAILY, hour: parsed.hour, minute: parsed.minute, channelId: NOTIFICATION_CHANNEL_ID },
+            });
+            scheduledIds.push(id);
+          } catch { /* continue scheduling other alerts */ }
+        }
+      }
 
-    await AsyncStorage.setItem(KEYS.notifIds, JSON.stringify(scheduledIds));
-    return 'scheduled';
-  } catch {
-    return 'denied';
-  }
+      if (current.monthlyReportEnabled) {
+        try {
+          const id = await scheduleNotificationAsync({
+            identifier: 'mylifeos:routine:monthly',
+            content: { title: copy.monthlyTitle, body: copy.monthlyBody, sound: 'default', data: { route: '/review', tab: 'report' } },
+            trigger: { type: SchedulableTriggerInputTypes.MONTHLY, day: 1, hour: 9, minute: 0, channelId: NOTIFICATION_CHANNEL_ID },
+          });
+          scheduledIds.push(id);
+        } catch { /* monthly calendar trigger fallback skipped safely */ }
+      }
+
+      await AsyncStorage.setItem(KEYS.notifIds, JSON.stringify(scheduledIds));
+      return 'scheduled';
+    } catch {
+      return 'denied';
+    }
+  });
 }
