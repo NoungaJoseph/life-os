@@ -9,6 +9,7 @@ import { postMoney, settlePayment, walletContext } from '../services/wallet-ledg
 import { buildHostedPaylinkUrl, resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
 import { asyncHandler } from '../utils/asyncHandler';
 import { badRequest, AppError, forbidden, notFound } from '../utils/errors';
+import { logger } from '../utils/logger';
 import { created, ok } from '../utils/response';
 import { paymentRequestSchema, transactionListQuery, uuidParam, vaultAmountSchema, vaultGoalSchema } from '../validators/schemas';
 import { allocateVault } from '../services/vault';
@@ -89,11 +90,12 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   const feePercent = direction === 'deposit' ? env.DEPOSIT_FEE_PERCENT : env.WITHDRAWAL_FEE_PERCENT;
   let fee;
   try {
-    fee = computePaymentFee(body.amount, feePercent);
+    fee = computePaymentFee(body.amount, feePercent, direction);
   } catch (e) {
     throw badRequest((e as Error).message);
   }
   const initialMetadata = {
+    wallet_amount: fee.walletAmount,
     fee_percent: fee.feePercent,
     fee_amount: fee.feeAmount,
     gross_amount: fee.grossAmount,
@@ -132,6 +134,10 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
             redirectUrl,
           });
   } catch (e) {
+    logger.warn(
+      { err: (e as Error).message, direction, provider: body.provider, mode: env.PAYMENTS_MODE },
+      'Payment provider request failed',
+    );
     if (direction === 'withdrawal') await settlePayment(inserted.data, 'failed');
     throw new AppError(503, 'PROVIDER_UNAVAILABLE', (e as Error).message);
   }

@@ -213,25 +213,34 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
   );
 });
 
-test('computePaymentFee calculates 3.5% deposit fee rounded up and 0% withdrawal fee cleanly', () => {
-  assert.deepEqual(computePaymentFee(10000, 3.5), {
-    grossAmount: 10000,
-    feePercent: 3.5,
-    feeAmount: 350,
-    netAmount: 9650,
-  });
-  assert.deepEqual(computePaymentFee(100, 3.5), {
-    grossAmount: 100,
+test('computePaymentFee adds 3.5% on top for deposits and keeps withdrawals free at 0%', async () => {
+  assert.deepEqual(computePaymentFee(100, 3.5, 'deposit'), {
+    walletAmount: 100,
+    grossAmount: 104,
     feePercent: 3.5,
     feeAmount: 4,
-    netAmount: 96,
+    netAmount: 100,
   });
-  assert.deepEqual(computePaymentFee(10000, 0), {
+  assert.deepEqual(computePaymentFee(10000, 3.5, 'deposit'), {
+    walletAmount: 10000,
+    grossAmount: 10350,
+    feePercent: 3.5,
+    feeAmount: 350,
+    netAmount: 10000,
+  });
+  assert.deepEqual(computePaymentFee(10000, 0, 'withdrawal'), {
+    walletAmount: 10000,
     grossAmount: 10000,
     feePercent: 0,
     feeAmount: 0,
     netAmount: 10000,
   });
-  assert.throws(() => computePaymentFee(0, 3.5));
-  assert.throws(() => computePaymentFee(100.5, 3.5));
+  assert.throws(() => computePaymentFee(0, 3.5, 'deposit'));
+  assert.throws(() => computePaymentFee(100.5, 3.5, 'deposit'));
+
+  const mismatched = new FapshiProvider('col-user', 'FAK_TEST_demo123', 'https://live.fapshi.com');
+  await assert.rejects(
+    () => mismatched.requestDeposit({ requestId: 'r-mismatch', amount: 104, currency: 'XAF', phone: '670000000', direction: 'deposit' }),
+    /Sandbox key/,
+  );
 });

@@ -33,9 +33,10 @@ export async function settlePayment(request: any, status: 'succeeded' | 'failed'
     : Number(request.amount);
   const feeAmount = Math.max(0, Number(request?.metadata?.fee_amount ?? 0));
   const feePercent = Math.max(0, Number(request?.metadata?.fee_percent ?? 0));
+  const grossAmount = Math.max(netAmount, Number(request?.metadata?.gross_amount ?? request.amount));
   const feeMeta = {
     payment_request_id: request.id,
-    gross_amount: Number(request.amount),
+    gross_amount: grossAmount,
     fee_amount: feeAmount,
     fee_percent: feePercent,
     net_amount: netAmount,

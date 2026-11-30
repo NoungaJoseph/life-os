@@ -97,14 +97,19 @@ function renderPaylinkHtml(req: Request, row: any): string {
           : 'Awaiting Confirmation';
   const statusColor =
     row.status === 'succeeded' ? '#0F766E' : row.status === 'failed' ? '#B91C1C' : '#B45309';
-  const amountText = `${Number(row.amount || 0).toLocaleString('en-US')} ${escapeHtml(row.currency || 'XAF')}`;
-  const directionLabel = row.direction === 'withdrawal' ? 'Wallet Withdrawal' : 'Wallet Deposit';
   const feeAmount = Number(row?.metadata?.fee_amount ?? 0);
   const feePercent = Number(row?.metadata?.fee_percent ?? 0);
   const netAmount = Number(row?.metadata?.net_amount ?? row.amount ?? 0);
+  const grossAmount = Number(row?.metadata?.gross_amount ?? row.amount ?? 0);
+  const displayAmount = row.direction === 'deposit' ? grossAmount : Number(row.amount || 0);
+  const amountText = `${displayAmount.toLocaleString('en-US')} ${escapeHtml(row.currency || 'XAF')}`;
+  const directionLabel = row.direction === 'withdrawal' ? 'Wallet Withdrawal' : 'Wallet Deposit';
   const feeRowsHtml = feeAmount > 0
-    ? `<div class="row"><span class="label">Processing fee (${escapeHtml(feePercent)}%)</span><span class="val">-${escapeHtml(feeAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>
-    <div class="row"><span class="label">${row.direction === 'withdrawal' ? 'Amount sent' : 'Wallet credit'}</span><span class="val">${escapeHtml(netAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>`
+    ? row.direction === 'withdrawal'
+      ? `<div class="row"><span class="label">Processing fee (${escapeHtml(feePercent)}%)</span><span class="val">-${escapeHtml(feeAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>
+    <div class="row"><span class="label">Amount sent</span><span class="val">${escapeHtml(netAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>`
+      : `<div class="row"><span class="label">Credited to wallet</span><span class="val">${escapeHtml(netAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>
+    <div class="row"><span class="label">Processing fee (${escapeHtml(feePercent)}%)</span><span class="val">+${escapeHtml(feeAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>`
     : '';
 
   return `<!doctype html>

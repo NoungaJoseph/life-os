@@ -21,13 +21,14 @@ export function errorMessage(e: unknown, t: TFunction): string {
       case 'AI_NOT_CONFIGURED': return t('common.errors.aiOff');
       case 'GOAL_LOCKED': return t('savings.lockedError');
       case 'INSUFFICIENT_FUNDS': return t('savings.notEnoughWallet');
+      case 'PROVIDER_UNAVAILABLE': return e.message || t('wallet.providerUnavailable');
     }
   }
   if (e instanceof Error) {
     if (/rate|too many|seconds/i.test(e.message)) return t('auth.errors.tooMany');
     if (/invalid login|invalid credentials/i.test(e.message)) return t('auth.errors.invalidCredentials');
     if (/already registered|already exists/i.test(e.message)) return t('auth.errors.emailInUse');
-    if (/token|otp|expired|invalid/i.test(e.message)) return t('auth.errors.badOtp');
+    if (/\botp\b|verification code|code.*expired|expired.*code/i.test(e.message)) return t('auth.errors.badOtp');
   }
   return t('common.errors.generic');
 }

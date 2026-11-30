@@ -57,23 +57,43 @@ export function mapFapshiStatus(raw: unknown): PaymentStatus {
 }
 
 export type PaymentFeeBreakdown = {
+  walletAmount: number;
   grossAmount: number;
   feePercent: number;
   feeAmount: number;
   netAmount: number;
 };
 
-export function computePaymentFee(grossAmount: number, feePercent: number): PaymentFeeBreakdown {
-  if (!Number.isSafeInteger(grossAmount) || grossAmount <= 0) {
+export function computePaymentFee(
+  walletAmount: number,
+  feePercent: number,
+  direction: PaymentDirection = 'deposit',
+): PaymentFeeBreakdown {
+  if (!Number.isSafeInteger(walletAmount) || walletAmount <= 0) {
     throw new Error('Payment amount must be a positive integer');
   }
   const pct = Math.max(0, Math.min(20, Number(feePercent) || 0));
-  const feeAmount = pct > 0 ? Math.ceil((grossAmount * pct) / 100) : 0;
-  const netAmount = grossAmount - feeAmount;
+  const feeAmount = pct > 0 ? Math.ceil((walletAmount * pct) / 100) : 0;
+  if (direction === 'deposit') {
+    return {
+      walletAmount,
+      grossAmount: walletAmount + feeAmount,
+      feePercent: pct,
+      feeAmount,
+      netAmount: walletAmount,
+    };
+  }
+  const netAmount = walletAmount - feeAmount;
   if (netAmount <= 0) {
     throw new Error('Payment amount is too small after processing fee');
   }
-  return { grossAmount, feePercent: pct, feeAmount, netAmount };
+  return {
+    walletAmount,
+    grossAmount: walletAmount,
+    feePercent: pct,
+    feeAmount,
+    netAmount,
+  };
 }
 
 export function mapNkwaStatus(raw: unknown): PaymentStatus {
@@ -145,6 +165,16 @@ export class FapshiProvider implements PaymentProvider {
     this.fetcher = options?.fetcher ?? fetch;
   }
 
+  private assertKeyMatchesEnvironment(apiKey: string, label: string): void {
+    const trimmed = apiKey.trim();
+    if (trimmed.startsWith('FAK_TEST_') && this.baseUrl.includes('live.fapshi.com')) {
+      throw new Error(`Fapshi ${label} key is a Sandbox key (FAK_TEST_...) while PAYMENTS_MODE=live. Replace it with your Live key in Render.`);
+    }
+    if (trimmed.startsWith('FAK_') && !trimmed.startsWith('FAK_TEST_') && this.baseUrl.includes('sandbox.fapshi.com')) {
+      throw new Error(`Fapshi ${label} key is a Live key while PAYMENTS_MODE=sandbox. Set PAYMENTS_MODE=live in Render.`);
+    }
+  }
+
   private async parseJsonResponse(res: Response): Promise<any> {
     const text = await res.text();
     try {
@@ -155,6 +185,7 @@ export class FapshiProvider implements PaymentProvider {
   }
 
   async requestDeposit(input: PaymentRequestInput): Promise<ProviderResult> {
+    this.assertKeyMatchesEnvironment(this.apiKey, 'Collection');
     if (input.amount < 100) {
       throw new Error('Minimum Fapshi deposit amount is 100 XAF');
     }
@@ -192,6 +223,7 @@ export class FapshiProvider implements PaymentProvider {
     if (!this.payoutApiUser || !this.payoutApiKey) {
       throw new Error('Fapshi payouts are not configured yet (set FAPSHI_PAYOUT_API_USER and FAPSHI_PAYOUT_API_KEY)');
     }
+    this.assertKeyMatchesEnvironment(this.payoutApiKey, 'Payout');
     if (input.amount < 100) {
       throw new Error('Minimum Fapshi withdrawal amount is 100 XAF');
     }

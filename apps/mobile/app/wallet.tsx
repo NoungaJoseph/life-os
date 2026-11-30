@@ -153,7 +153,8 @@ export default function WalletScreen() {
     ? (paylinkConfig.data?.deposit_fee_percent ?? 3.5)
     : (paylinkConfig.data?.withdrawal_fee_percent ?? 0);
   const feeAmount = validAmount > 0 && activeFeePercent > 0 ? Math.ceil((validAmount * activeFeePercent) / 100) : 0;
-  const netAmount = Math.max(0, validAmount - feeAmount);
+  const totalDepositAmount = validAmount + feeAmount;
+  const netWithdrawAmount = Math.max(0, validAmount - feeAmount);
 
   const openMode = (nextMode: 'deposit' | 'withdrawal') => {
     setMode(nextMode);
@@ -225,17 +226,25 @@ export default function WalletScreen() {
           {detected && <Text size="xs" muted>{t('wallet.suggested', { provider: t(`wallet.${detected}`) })}</Text>}
           {validAmount > 0 && (
             <View className="gap-1.5 rounded-xl bg-surface-alt p-3">
+              {mode === 'deposit' && (
+                <View className="flex-row items-center justify-between">
+                  <Text size="xs" muted>{t('wallet.netCredit')}</Text>
+                  <Text size="xs" weight="600">{`${formatNumber(validAmount)} ${currencyLabel('XAF')}`}</Text>
+                </View>
+              )}
               <View className="flex-row items-center justify-between">
                 <Text size="xs" muted>{feeAmount > 0 ? t('wallet.feeLabel', { percent: activeFeePercent }) : t('wallet.feeFreeLabel')}</Text>
                 {feeAmount > 0 ? (
-                  <Text size="xs" weight="600">{`−${formatNumber(feeAmount)} ${currencyLabel('XAF')}`}</Text>
+                  <Text size="xs" weight="600">{`${mode === 'deposit' ? '+' : '−'}${formatNumber(feeAmount)} ${currencyLabel('XAF')}`}</Text>
                 ) : (
                   <Text size="xs" weight="600" color={th.success}>{t('wallet.feeFreeValue')}</Text>
                 )}
               </View>
               <View className="flex-row items-center justify-between">
-                <Text size="sm" weight="700">{t(mode === 'deposit' ? 'wallet.netCredit' : 'wallet.netReceive')}</Text>
-                <Text size="sm" weight="700" color={th.primary}>{`${formatNumber(netAmount)} ${currencyLabel('XAF')}`}</Text>
+                <Text size="sm" weight="700">{t(mode === 'deposit' ? 'wallet.totalToPay' : 'wallet.netReceive')}</Text>
+                <Text size="sm" weight="700" color={th.primary}>
+                  {`${formatNumber(mode === 'deposit' ? totalDepositAmount : netWithdrawAmount)} ${currencyLabel('XAF')}`}
+                </Text>
               </View>
             </View>
           )}
