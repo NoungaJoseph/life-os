@@ -4,7 +4,7 @@ import { adminClient } from '../config/supabase';
 import { env } from '../config/env';
 import { validate } from '../middleware/validate';
 import { activePaymentGateway, fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
-import { classifyPaymentRequestCleanup, computePaymentFee } from '../services/payments';
+import { classifyPaymentRequestCleanup, computePaymentFee, mergeWalletTransactions } from '../services/payments';
 import { postMoney, settlePayment, walletContext } from '../services/wallet-ledger';
 import { buildHostedPaylinkUrl, resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -30,25 +30,28 @@ walletRouter.get('/wallet', asyncHandler(async (req, res) => {
   }
 }));
 walletRouter.get('/wallet/transactions', validate(transactionListQuery, 'query'), asyncHandler(async (req, res) => {
-  const { page, pageSize, status, kind } = req.query as any; let query = adminClient.from('transactions').select('*',{ count:'exact' }).eq('user_id',req.userId!).order('created_at',{ ascending:false }).range((page-1)*pageSize,page*pageSize-1);
-  if(status) query=query.eq('status',status); if(kind) query=query.eq('kind',kind); const { data,error,count }=await query;
-  if(error) {
+  const { page, pageSize, status, kind } = req.query as any;
+  const txQuery = adminClient
+    .from('transactions')
+    .select('*')
+    .eq('user_id', req.userId!)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  const { data, error } = await txQuery;
+  if (error) {
     if (error.code === 'PGRST205' || /transactions/i.test(error.message)) return ok(res, [], { page, pageSize, total: 0 });
-    throw new AppError(500,'WALLET_ERROR',error.message);
+    throw new AppError(500, 'WALLET_ERROR', error.message);
   }
-  const visible = (data ?? []).filter((row: any) => {
-    if (!kind && (row.kind === 'adjustment' || row.kind === 'reversal') && row.metadata?.payment_request_id) {
-      return false;
-    }
-    if (!status && row.status === 'reversed') {
-      return false;
-    }
-    return true;
-  });
-  const ids = visible.map((row: any) => row.id);
-  const requests = ids.length ? await adminClient.from('payment_requests').select('transaction_id,status').in('transaction_id', ids) : { data: [] };
-  const paymentStatus = new Map((requests.data ?? []).map((row: any) => [row.transaction_id, row.status]));
-  ok(res, visible.map((row: any) => ({ ...row, status: paymentStatus.get(row.id) ?? row.status })), { page, pageSize, total: count ?? 0 });
+  const reqRes = await adminClient
+    .from('payment_requests')
+    .select('id,direction,status,amount,currency,created_at,provider_reference,transaction_id')
+    .eq('user_id', req.userId!)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  const paymentRows = reqRes.error ? [] : (reqRes.data ?? []);
+  const merged = mergeWalletTransactions((data ?? []) as any[], paymentRows as any[], { status, kind });
+  const slice = merged.slice((page - 1) * pageSize, page * pageSize);
+  ok(res, slice, { page, pageSize, total: merged.length });
 }));
 
 walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {

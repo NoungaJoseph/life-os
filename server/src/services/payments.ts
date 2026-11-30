@@ -126,6 +126,82 @@ export function classifyPaymentRequestCleanup(
   return 'keep';
 }
 
+export type WalletTxRow = {
+  id: string;
+  kind: string;
+  status: string;
+  amount: number;
+  currency: string;
+  created_at: string;
+  metadata?: Record<string, unknown> | null;
+};
+
+export type WalletPaymentRow = {
+  id: string;
+  direction: 'deposit' | 'withdrawal';
+  status: string;
+  amount: number;
+  currency: string;
+  created_at: string;
+  provider_reference?: string | null;
+  transaction_id?: string | null;
+};
+
+export function mergeWalletTransactions(
+  ledgerRows: WalletTxRow[],
+  paymentRows: WalletPaymentRow[],
+  filters?: { status?: string; kind?: string },
+): WalletTxRow[] {
+  const statusByTxId = new Map<string, string>();
+  const linkedTxIds = new Set<string>();
+  for (const pr of paymentRows) {
+    if (pr.transaction_id) {
+      statusByTxId.set(pr.transaction_id, pr.status);
+      linkedTxIds.add(pr.transaction_id);
+    }
+  }
+
+  const merged: WalletTxRow[] = [];
+
+  for (const row of ledgerRows) {
+    if (
+      !filters?.kind &&
+      (row.kind === 'adjustment' || row.kind === 'reversal') &&
+      row.metadata?.payment_request_id
+    ) {
+      continue;
+    }
+    const effectiveStatus = statusByTxId.get(row.id) ?? (row.status === 'reversed' ? 'failed' : row.status);
+    merged.push({ ...row, status: effectiveStatus });
+  }
+
+  for (const pr of paymentRows) {
+    if (pr.transaction_id && linkedTxIds.has(pr.transaction_id)) continue;
+    if (!pr.provider_reference) continue;
+    merged.push({
+      id: pr.id,
+      kind: pr.direction,
+      status: pr.status,
+      amount: Number(pr.amount),
+      currency: pr.currency || 'XAF',
+      created_at: pr.created_at,
+    });
+  }
+
+  merged.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+  return merged.filter((row) => {
+    if (filters?.kind && row.kind !== filters.kind) return false;
+    if (filters?.status) {
+      if (filters.status === 'pending') {
+        return row.status === 'pending' || row.status === 'processing';
+      }
+      return row.status === filters.status;
+    }
+    return true;
+  });
+}
+
 export function mapNkwaStatus(raw: unknown): PaymentStatus {
   const s = String(raw ?? '').trim().toUpperCase();
   if (s === 'SUCCESSFUL' || s === 'COMPLETE' || s === 'COMPLETED' || s === 'SUCCEEDED') return 'succeeded';

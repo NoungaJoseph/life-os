@@ -9,6 +9,7 @@ import {
   FapshiProvider,
   mapFapshiStatus,
   mapNkwaStatus,
+  mergeWalletTransactions,
   NkwaPayProvider,
   normalizeCameroonApiPhone,
   normalizeCameroonLocalPhone,
@@ -311,4 +312,119 @@ test('classifyPaymentRequestCleanup deletes uninitiated errors and expires stale
     }, now),
     'keep',
   );
+});
+
+test('mergeWalletTransactions keeps failed deposits and failed withdrawals cleanly without internal duplicates', () => {
+  const ledgerRows = [
+    {
+      id: 'tx-wd-fail',
+      kind: 'withdrawal',
+      status: 'reversed',
+      amount: 500,
+      currency: 'XAF',
+      created_at: '2026-11-30T11:00:00Z',
+      metadata: { stage: 'hold', payment_request_id: 'pr-wd-fail' },
+    },
+    {
+      id: 'tx-wd-rev',
+      kind: 'reversal',
+      status: 'succeeded',
+      amount: 500,
+      currency: 'XAF',
+      created_at: '2026-11-30T11:00:05Z',
+      metadata: { payment_request_id: 'pr-wd-fail' },
+    },
+    {
+      id: 'tx-wd-ok',
+      kind: 'withdrawal',
+      status: 'succeeded',
+      amount: 1000,
+      currency: 'XAF',
+      created_at: '2026-11-30T10:00:00Z',
+      metadata: { stage: 'hold', payment_request_id: 'pr-wd-ok' },
+    },
+    {
+      id: 'tx-wd-adj',
+      kind: 'adjustment',
+      status: 'succeeded',
+      amount: 1000,
+      currency: 'XAF',
+      created_at: '2026-11-30T10:00:10Z',
+      metadata: { payment_request_id: 'pr-wd-ok' },
+    },
+  ];
+  const paymentRows = [
+    {
+      id: 'pr-dep-fail',
+      direction: 'deposit' as const,
+      status: 'failed',
+      amount: 200,
+      currency: 'XAF',
+      created_at: '2026-11-30T12:00:00Z',
+      provider_reference: 'fap_fail',
+      transaction_id: null,
+    },
+    {
+      id: 'pr-dep-pend',
+      direction: 'deposit' as const,
+      status: 'processing',
+      amount: 300,
+      currency: 'XAF',
+      created_at: '2026-11-30T11:30:00Z',
+      provider_reference: 'fap_pend',
+      transaction_id: null,
+    },
+    {
+      id: 'pr-dep-broken',
+      direction: 'deposit' as const,
+      status: 'pending',
+      amount: 100,
+      currency: 'XAF',
+      created_at: '2026-11-30T11:15:00Z',
+      provider_reference: null,
+      transaction_id: null,
+    },
+    {
+      id: 'pr-wd-fail',
+      direction: 'withdrawal' as const,
+      status: 'failed',
+      amount: 500,
+      currency: 'XAF',
+      created_at: '2026-11-30T11:00:00Z',
+      provider_reference: null,
+      transaction_id: 'tx-wd-fail',
+    },
+    {
+      id: 'pr-wd-ok',
+      direction: 'withdrawal' as const,
+      status: 'succeeded',
+      amount: 1000,
+      currency: 'XAF',
+      created_at: '2026-11-30T10:00:00Z',
+      provider_reference: 'fap_wd_ok',
+      transaction_id: 'tx-wd-ok',
+    },
+  ];
+
+  const all = mergeWalletTransactions(ledgerRows, paymentRows);
+  assert.deepEqual(
+    all.map((r) => [r.kind, r.status, r.amount]),
+    [
+      ['deposit', 'failed', 200],
+      ['deposit', 'processing', 300],
+      ['withdrawal', 'failed', 500],
+      ['withdrawal', 'succeeded', 1000],
+    ],
+  );
+
+  const failedOnly = mergeWalletTransactions(ledgerRows, paymentRows, { status: 'failed' });
+  assert.deepEqual(failedOnly.map((r) => [r.kind, r.status, r.amount]), [
+    ['deposit', 'failed', 200],
+    ['withdrawal', 'failed', 500],
+  ]);
+
+  const pendingOnly = mergeWalletTransactions(ledgerRows, paymentRows, { status: 'pending' });
+  assert.deepEqual(pendingOnly.map((r) => [r.kind, r.status, r.amount]), [
+    ['deposit', 'processing', 300],
+  ]);
 });
