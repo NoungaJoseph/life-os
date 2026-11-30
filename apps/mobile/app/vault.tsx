@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Switch, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { MoneyField } from '../src/components/MoneyField';
 import { FirstVisitTip } from '../src/components/Tutorial';
 import { Button, Card, EmptyState, ErrorText, Field, Header, Hero, Loading, ProgressBar, ProgressRing, Screen, SectionHeader, Text } from '../src/components/ui';
@@ -19,8 +19,7 @@ type Preview={amount:number;parts:{goalId:string;title:string;amount:number}[]};
 const key=()=>`vault-${Date.now()}-${Math.random().toString(36).slice(2,10)}`;
 export default function VaultScreen(){
   const {t}=useTranslation();const th=useTheme();const router=useRouter();const qc=useQueryClient();const [accepted,setAccepted]=useState(false);const [amount,setAmount]=useState('');const [editing,setEditing]=useState<string|null>(null);const [target,setTarget]=useState('');const [priority,setPriority]=useState('3');const [emergency,setEmergency]=useState(false);const [preview,setPreview]=useState<Preview|null>(null);const [err,setErr]=useState<string|null>(null);
-  const params=useLocalSearchParams<{consent?:string}>();const visual=process.env.EXPO_PUBLIC_VISUAL_TESTS==='1';const visualVault:Vault={accepted:params.consent!=='1',emergency_share:20,total_locked:65000,goals:[{id:'emergency',title:t('vault.emergency'),vault_enabled:true,vault_emergency:true,vault_priority:5,vault_target:200000,balance:50000},{id:'rent',title:t('vault.sampleRent'),vault_enabled:true,vault_emergency:false,vault_priority:4,vault_target:75000,balance:15000}],available_goals:[]};
-  const q=useQuery({queryKey:['vault'],queryFn:()=>visual?Promise.resolve(visualVault):api<Vault>('/vault')});const refresh=()=>qc.invalidateQueries({queryKey:['vault']});
+  const q=useQuery({queryKey:['vault'],queryFn:()=>api<Vault>('/vault')});const refresh=()=>qc.invalidateQueries({queryKey:['vault']});
   const consent=useMutation({mutationFn:()=>api('/vault/consent',{method:'PUT'}),onSuccess:()=>void refresh(),onError:e=>setErr(errorMessage(e,t))});
   const enable=useMutation({mutationFn:(id:string)=>api(`/vault/goals/${id}`,{method:'PUT',body:{enabled:true,emergency,priority:Number(priority),target:parseMoneyInput(target)}}),onSuccess:()=>{setEditing(null);void refresh();},onError:e=>setErr(errorMessage(e,t))});
   const previewM=useMutation({mutationFn:()=>api<Preview>('/vault/preview',{method:'POST',body:{amount:parseMoneyInput(amount)}}),onSuccess:setPreview,onError:e=>setErr(errorMessage(e,t))});

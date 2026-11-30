@@ -57,7 +57,7 @@ const base = {
   wallet: {
     profileButton: 'Wallet', title: 'Wallet', subtitle: 'Your money, recorded clearly', balance: 'Wallet balance', hideBalance: 'Hide balance', showBalance: 'Show balance',
     add: 'Add money', withdraw: 'Withdraw', vault: 'Send to Vault', groups: 'Groups', recent: 'Recent transactions', all: 'All', empty: 'No wallet transactions yet.',
-    amount: 'Amount in FCFA', phone: 'Mobile Money number', phoneHint: '{{count}}/{{max}} digits (Cameroon)', invalidPhone: 'Enter a 9-digit Cameroon mobile number.', provider: 'Operator', sandbox: 'Sandbox', mtn: 'MTN MoMo', orange: 'Orange Money', suggested: '{{provider}} looks right for this number. You can change it.',
+    amount: 'Amount in FCFA', phone: 'Mobile Money number', phoneHint: '{{count}}/{{max}} digits (Cameroon)', invalidPhone: 'Enter a 9-digit Cameroon mobile number.', provider: 'Operator', mtn: 'MTN MoMo', orange: 'Orange Money', suggested: '{{provider}} looks right for this number. You can change it.',
     submitDeposit: 'Request deposit', submitWithdrawal: 'Request withdrawal',
     submitDepositPaylink: 'Deposit with {{gateway}}', submitWithdrawalPaylink: 'Withdraw with {{gateway}}',
     paylinkNote: 'MTN MoMo and Orange Money payments open a secure {{gateway}} payment link to complete and confirm your transaction.',
@@ -65,12 +65,14 @@ const base = {
     openPaylink: 'Open payment link', sharePaylink: 'Share paylink', sharePaylinkMessage: 'Complete my {{amount}} {{currency}} payment via {{gateway}}: {{url}}',
     checkStatus: 'Check payment status', pendingPaylinks: 'Active paylinks',
     statusUpdated: 'Payment status updated: {{status}}.', stillPending: 'Payment is still awaiting confirmation.',
-    invalidAmount: 'Enter a whole amount above zero.', success: 'Request created.',
+    invalidAmount: 'Enter a whole amount above zero.', minAmount: 'Minimum amount is 100 FCFA.', success: 'Request created.',
+    feeLabel: 'Processing fee ({{percent}}%)', feeFreeLabel: 'Processing fee', feeFreeValue: 'Free (0 FCFA)',
+    netCredit: 'Credited to wallet', netReceive: 'You receive',
     status: { pending: 'Pending', processing: 'Processing', succeeded: 'Successful', failed: 'Failed', reversed: 'Reversed' },
     kind: { deposit: 'Deposit', withdrawal: 'Withdrawal', vault_transfer: 'Vault transfer', vault_release: 'Vault release', group_contribution: 'Group contribution', group_release: 'Group release', reversal: 'Reversal', adjustment: 'Adjustment' },
   },
   vault: {
-    title: 'Goal Vault', subtitle: 'Locked savings for what matters', howTitle: 'How the Vault works', howBody: 'Money you send to the Vault is split across your goals and locked. You cannot withdraw it early. Each goal releases automatically to your wallet only when its target is reached.', acknowledge: 'I understand that this money stays locked until the goal is reached.', accept: 'I understand, continue', locked: 'Total locked', nextUnlock: 'Next unlock: {{title}} needs {{amount}} more', goals: 'Vault goals', addGoal: 'Add a goal to the Vault', createGoal: 'Create a goal', target: 'Target amount', priority: 'Priority from 1 to 5', emergency: 'Emergency fund', sampleRent: 'Rent reserve', enable: 'Use this goal', deposit: 'Send money to Vault', amount: 'Amount in FCFA', preview: 'Preview split', confirm: 'Confirm locked deposit', split: '{{amount}} to {{title}}', noGoals: 'No goals yet. Create one to start locking savings in your Vault.', loadError: 'Could not load your Vault.', exact: 'The full {{amount}} FCFA will be allocated exactly.',
+    title: 'Goal Vault', subtitle: 'Locked savings for what matters', howTitle: 'How the Vault works', howBody: 'Money you send to the Vault is split across your goals and locked. You cannot withdraw it early. Each goal releases automatically to your wallet only when its target is reached.', acknowledge: 'I understand that this money stays locked until the goal is reached.', accept: 'I understand, continue', locked: 'Total locked', nextUnlock: 'Next unlock: {{title}} needs {{amount}} more', goals: 'Vault goals', addGoal: 'Add a goal to the Vault', createGoal: 'Create a goal', target: 'Target amount', priority: 'Priority from 1 to 5', emergency: 'Emergency fund', enable: 'Use this goal', deposit: 'Send money to Vault', amount: 'Amount in FCFA', preview: 'Preview split', confirm: 'Confirm locked deposit', split: '{{amount}} to {{title}}', noGoals: 'No goals yet. Create one to start locking savings in your Vault.', loadError: 'Could not load your Vault.', exact: 'The full {{amount}} FCFA will be allocated exactly.',
   },
   groups: {
     title: 'Group savings', subtitle: 'Save together, keep what is yours', create: 'Create a group', join: 'Join with a code', empty: 'You have not joined a savings group yet.',
@@ -80,7 +82,6 @@ const base = {
   },
   transformation: {
     title: 'Personal transformation', subtitle: 'Notice your progress with kindness and privacy', add: 'Add an area', empty: 'Start with one change that matters to you.', category: 'Life area', name: 'What would you like to work on?', current: 'Who I am now', target: 'Who I want to become', reason: 'Why this matters to me', save: 'Save my area', create: 'Create area', behavior: 'A concrete behavior', build: 'Build', quit: 'Leave behind', addBehavior: 'Add behavior', behaviors: 'My behaviors', checkin: 'Weekly check-in', currentScore: 'Where I am today (1–10)', targetScore: 'Where I want to be (1–10)', note: 'What changed this week?', saveCheckin: 'Save check-in', history: 'My progress', days: '{{count}} days', best: 'Best streak: {{count}} days', urges: 'I had an urge', relapse: 'I slipped', success: 'I kept my promise', trigger: 'What triggered this? (optional)', breathe: 'Take a breath. Pause for 60 seconds, then remember why this matters to you.', noShame: 'A slip does not erase your progress. You can begin again today.', record: 'Record privately', linked: 'Link to an existing goal or habit later', linkGoal: 'Link a goal (optional)', linkHabit: 'Link a habit (optional)', none: 'None',
-    preview: { title: 'Make room for rest', current: 'I often work late', target: 'I close my day with care', reason: 'I want energy for family and work', behavior: 'Put my phone away at bedtime' },
     targetDays: 'Target goal (days)', targetDaysPlaceholder: 'e.g. 30, 90',
     rewardLabel: 'Reward when reached (optional)', rewardPlaceholder: 'e.g. Celebrate with dinner, buy new shoes',
     rewardShow: 'Reward: {{reward}}', streakProgress: '{{current}} / {{target}} days', daysRemaining: '{{count}} days to go',

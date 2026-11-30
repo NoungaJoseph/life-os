@@ -99,6 +99,13 @@ function renderPaylinkHtml(req: Request, row: any): string {
     row.status === 'succeeded' ? '#0F766E' : row.status === 'failed' ? '#B91C1C' : '#B45309';
   const amountText = `${Number(row.amount || 0).toLocaleString('en-US')} ${escapeHtml(row.currency || 'XAF')}`;
   const directionLabel = row.direction === 'withdrawal' ? 'Wallet Withdrawal' : 'Wallet Deposit';
+  const feeAmount = Number(row?.metadata?.fee_amount ?? 0);
+  const feePercent = Number(row?.metadata?.fee_percent ?? 0);
+  const netAmount = Number(row?.metadata?.net_amount ?? row.amount ?? 0);
+  const feeRowsHtml = feeAmount > 0
+    ? `<div class="row"><span class="label">Processing fee (${escapeHtml(feePercent)}%)</span><span class="val">-${escapeHtml(feeAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>
+    <div class="row"><span class="label">${row.direction === 'withdrawal' ? 'Amount sent' : 'Wallet credit'}</span><span class="val">${escapeHtml(netAmount.toLocaleString('en-US'))} ${escapeHtml(row.currency || 'XAF')}</span></div>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -132,6 +139,7 @@ function renderPaylinkHtml(req: Request, row: any): string {
     <div class="row"><span class="label">Mobile Money</span><span class="val">${escapeHtml(row.phone)}</span></div>
     <div class="row"><span class="label">Operator</span><span class="val">${escapeHtml(String(row.provider).toUpperCase())}</span></div>
     <div class="row"><span class="label">Reference</span><span class="val">${escapeHtml(row.provider_reference || row.id)}</span></div>
+    ${feeRowsHtml}
     <p class="note">${
       isPending
         ? row.direction === 'deposit'

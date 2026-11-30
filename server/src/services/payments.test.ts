@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildExternalPaylinkUrl,
+  computePaymentFee,
   detectCameroonOperator,
   FapshiProvider,
   mapFapshiStatus,
@@ -210,4 +211,27 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
     () => collectOnly.requestWithdrawal({ requestId: 'w-no-key', amount: 1000, currency: 'XAF', phone: '670000000', direction: 'withdrawal' }),
     /FAPSHI_PAYOUT_API_USER/,
   );
+});
+
+test('computePaymentFee calculates 3.5% deposit fee rounded up and 0% withdrawal fee cleanly', () => {
+  assert.deepEqual(computePaymentFee(10000, 3.5), {
+    grossAmount: 10000,
+    feePercent: 3.5,
+    feeAmount: 350,
+    netAmount: 9650,
+  });
+  assert.deepEqual(computePaymentFee(100, 3.5), {
+    grossAmount: 100,
+    feePercent: 3.5,
+    feeAmount: 4,
+    netAmount: 96,
+  });
+  assert.deepEqual(computePaymentFee(10000, 0), {
+    grossAmount: 10000,
+    feePercent: 0,
+    feeAmount: 0,
+    netAmount: 10000,
+  });
+  assert.throws(() => computePaymentFee(0, 3.5));
+  assert.throws(() => computePaymentFee(100.5, 3.5));
 });

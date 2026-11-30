@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -15,17 +15,15 @@ const categories: Category[] = ['relationships', 'addictions', 'health', 'financ
 export default function TransformationScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { create: previewCreate } = useLocalSearchParams<{ create?: string }>();
   const qc = useQueryClient();
-  const [creating, setCreating] = useState(process.env.EXPO_PUBLIC_VISUAL_TESTS === '1' && previewCreate === '1');
+  const [creating, setCreating] = useState(false);
   const [category, setCategory] = useState<Category>('health');
   const [title, setTitle] = useState('');
   const [current, setCurrent] = useState('');
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
   const [goalId, setGoalId] = useState<string | null>(null);
-  const visual = process.env.EXPO_PUBLIC_VISUAL_TESTS === '1';
-  const areas = useQuery({ queryKey: ['transformation'], queryFn: () => visual ? Promise.resolve([{ id: 'preview', category: 'health', title: t('transformation.preview.title'), target_self: t('transformation.preview.target') }] as Area[]) : api<Area[]>('/transformation') });
+  const areas = useQuery({ queryKey: ['transformation'], queryFn: () => api<Area[]>('/transformation') });
   const goals = useQuery({ queryKey: ['transformation-goals'], queryFn: () => api<{ id: string; title: string }[]>('/goals?pageSize=50'), enabled: creating });
   const create = useMutation({
     mutationFn: () => api<Area>('/transformation', { method: 'POST', body: { category, title: title.trim(), current_self: current, target_self: target, reason, goal_id: goalId } }),

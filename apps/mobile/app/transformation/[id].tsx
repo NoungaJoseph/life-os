@@ -68,30 +68,7 @@ export default function TransformationDetail() {
     return () => clearTimeout(timer);
   }, [activeUrge, secondsLeft]);
 
-  const visual = process.env.EXPO_PUBLIC_VISUAL_TESTS === '1';
-  const preview: Area = {
-    id: 'preview',
-    title: t('transformation.preview.title'),
-    current_self: t('transformation.preview.current'),
-    target_self: t('transformation.preview.target'),
-    reason: t('transformation.preview.reason'),
-    behaviors: [{
-      id: 'b1',
-      title: t('transformation.preview.behavior'),
-      direction: 'quit',
-      target_days: 30,
-      reward_text: '',
-      streak: { current: 7, best: 14 },
-      progress: { current: 7, best: 14, target_days: 30, progress_pct: 23, days_remaining: 23, latest_milestone: 7, next_milestone: 14, goal_achieved: false, today_status: null },
-      events: [],
-    }],
-    checkins: [
-      { id: 'c1', week_start: '2026-11-09', current_score: 4, target_score: 8, note: '' },
-      { id: 'c2', week_start: '2026-11-16', current_score: 6, target_score: 8, note: '' },
-    ],
-  };
-
-  const detail = useQuery({ queryKey: ['transformation', id], queryFn: () => visual ? Promise.resolve(preview) : api<Area>(`/transformation/${id}`), enabled: !!id });
+  const detail = useQuery({ queryKey: ['transformation', id], queryFn: () => api<Area>(`/transformation/${id}`), enabled: !!id });
   const habits = useQuery({ queryKey: ['transformation-habits'], queryFn: () => api<{ id: string; name: string }[]>('/habits?pageSize=50') });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['transformation', id] });

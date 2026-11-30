@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { adminClient } from '../config/supabase';
+import { env } from '../config/env';
 import { validate } from '../middleware/validate';
 import { activePaymentGateway, fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
+import { computePaymentFee } from '../services/payments';
 import { postMoney, settlePayment, walletContext } from '../services/wallet-ledger';
 import { buildHostedPaylinkUrl, resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -47,6 +49,8 @@ walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {
     nkwa_api_enabled: nkwa.apiEnabled,
     deposit_paylink_configured: Boolean(fapshi.apiEnabled || nkwa.depositPaylinkUrl),
     withdrawal_paylink_configured: Boolean(fapshi.payoutEnabled || nkwa.withdrawalPaylinkUrl),
+    deposit_fee_percent: env.DEPOSIT_FEE_PERCENT,
+    withdrawal_fee_percent: env.WITHDRAWAL_FEE_PERCENT,
     mode: fapshi.mode,
   });
 }));
@@ -82,12 +86,25 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   const idempotencyKey=key(req); const body=paymentRequestSchema.parse(req.body); const userId=req.userId!;
   const existing=await adminClient.from('payment_requests').select('*').eq('user_id',userId).eq('direction',direction).eq('idempotency_key',idempotencyKey).maybeSingle();
   if(existing.data) return { ...existing.data, paylink_url: resolvePaylinkUrl(req, existing.data) };
+  const feePercent = direction === 'deposit' ? env.DEPOSIT_FEE_PERCENT : env.WITHDRAWAL_FEE_PERCENT;
+  let fee;
+  try {
+    fee = computePaymentFee(body.amount, feePercent);
+  } catch (e) {
+    throw badRequest((e as Error).message);
+  }
+  const initialMetadata = {
+    fee_percent: fee.feePercent,
+    fee_amount: fee.feeAmount,
+    gross_amount: fee.grossAmount,
+    net_amount: fee.netAmount,
+  };
   const { wallet, own }=await walletContext(userId,body.provider);
-  const inserted=await adminClient.from('payment_requests').insert({user_id:userId,wallet_id:wallet.id,idempotency_key:idempotencyKey,provider:body.provider,direction,amount:body.amount,currency:'XAF',phone:body.phone}).select().single(); if(inserted.error) throw new AppError(500,'PAYMENT_ERROR',inserted.error.message);
+  const inserted=await adminClient.from('payment_requests').insert({user_id:userId,wallet_id:wallet.id,idempotency_key:idempotencyKey,provider:body.provider,direction,amount:body.amount,currency:'XAF',phone:body.phone,metadata:initialMetadata}).select().single(); if(inserted.error) throw new AppError(500,'PAYMENT_ERROR',inserted.error.message);
   let hold: any=null;
   if(direction==='withdrawal'){
     const up=await adminClient.from('ledger_accounts').upsert({user_id:userId,wallet_id:wallet.id,code:'withdrawal_hold',kind:'hold',currency:'XAF',locked:true},{onConflict:'user_id,code,currency'}).select().single(); if(up.error) throw new AppError(500,'WALLET_ERROR',up.error.message); hold=up.data;
-    try { const tx=await postMoney(userId,`${idempotencyKey}:hold`,'withdrawal',body.amount,[{account_id:own.id,amount:-body.amount},{account_id:hold.id,amount:body.amount}],{stage:'hold',payment_request_id:inserted.data.id}); await adminClient.from('payment_requests').update({transaction_id:tx.id}).eq('id',inserted.data.id); inserted.data.transaction_id=tx.id; }
+    try { const tx=await postMoney(userId,`${idempotencyKey}:hold`,'withdrawal',body.amount,[{account_id:own.id,amount:-body.amount},{account_id:hold.id,amount:body.amount}],{stage:'hold',payment_request_id:inserted.data.id,...initialMetadata}); await adminClient.from('payment_requests').update({transaction_id:tx.id}).eq('id',inserted.data.id); inserted.data.transaction_id=tx.id; }
     catch(e){ await adminClient.from('payment_requests').update({status:'failed',failure_code:'HOLD_FAILED',completed_at:new Date().toISOString()}).eq('id',inserted.data.id); throw e; }
   }
   const provider = paymentProvider(body.provider);
@@ -99,7 +116,7 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
         ? await provider.requestDeposit({
             requestId: inserted.data.id,
             userId,
-            amount: body.amount,
+            amount: fee.grossAmount,
             currency: 'XAF',
             phone: body.phone,
             direction,
@@ -108,7 +125,7 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
         : await provider.requestWithdrawal({
             requestId: inserted.data.id,
             userId,
-            amount: body.amount,
+            amount: fee.netAmount,
             currency: 'XAF',
             phone: body.phone,
             direction,
@@ -120,6 +137,7 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   }
   const gateway = activePaymentGateway(body.provider);
   const nextMetadata = {
+    ...initialMetadata,
     ...(inserted.data.metadata && typeof inserted.data.metadata === 'object' ? inserted.data.metadata : {}),
     gateway,
     ...(result.paylinkUrl ? { paylink_url: result.paylinkUrl } : {}),

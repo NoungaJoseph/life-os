@@ -31,12 +31,14 @@ type PaylinkConfig = {
   nkwa_api_enabled: boolean;
   deposit_paylink_configured: boolean;
   withdrawal_paylink_configured: boolean;
+  deposit_fee_percent?: number;
+  withdrawal_fee_percent?: number;
   mode: 'sandbox' | 'live';
 };
 type PaymentReq = {
   id: string;
   direction: 'deposit' | 'withdrawal';
-  provider: 'sandbox' | 'mtn' | 'orange';
+  provider: 'mtn' | 'orange';
   amount: number;
   currency: string;
   phone: string;
@@ -58,36 +60,28 @@ export default function WalletScreen() {
   const [mode, setMode] = useState<'deposit' | 'withdrawal' | null>(null);
   const [amount, setAmount] = useState('');
   const [phone, setPhone] = useState('');
-  const [provider, setProvider] = useState<'sandbox' | 'mtn' | 'orange'>('sandbox');
+  const [provider, setProvider] = useState<'mtn' | 'orange'>('mtn');
   const [filter, setFilter] = useState('all');
   const [message, setMessage] = useState<string | null>(null);
   const [activePaylink, setActivePaylink] = useState<PaymentReq | null>(null);
 
   useEffect(() => { void AsyncStorage.getItem(HIDE_KEY).then((v) => setHidden(v === '1')); }, []);
-  const visual = process.env.EXPO_PUBLIC_VISUAL_TESTS === '1';
 
   const wallet = useQuery({
     queryKey: ['wallet'],
-    queryFn: () => visual ? Promise.resolve({ id: 'preview', balance: 125000, currency: 'XAF', daily_limit: 500000 }) : api<Wallet>('/wallet'),
+    queryFn: () => api<Wallet>('/wallet'),
   });
   const paylinkConfig = useQuery({
     queryKey: ['wallet', 'paylink-config'],
-    queryFn: () => visual
-      ? Promise.resolve({ gateway: 'fapshi', fapshi_enabled: true, fapshi_payout_enabled: true, nkwa_api_enabled: true, deposit_paylink_configured: true, withdrawal_paylink_configured: true, mode: 'sandbox' } as PaylinkConfig)
-      : api<PaylinkConfig>('/wallet/paylink-config'),
+    queryFn: () => api<PaylinkConfig>('/wallet/paylink-config'),
   });
   const payments = useQuery({
     queryKey: ['wallet', 'payments'],
-    queryFn: () => visual ? Promise.resolve([] as PaymentReq[]) : api<PaymentReq[]>('/wallet/payments'),
+    queryFn: () => api<PaymentReq[]>('/wallet/payments'),
   });
   const tx = useQuery({
     queryKey: ['wallet', 'transactions', filter],
-    queryFn: () => visual
-      ? Promise.resolve([
-          { id: 'preview-1', kind: 'deposit', status: 'succeeded', amount: 150000, currency: 'XAF', created_at: new Date().toISOString() },
-          { id: 'preview-2', kind: 'vault_transfer', status: 'succeeded', amount: 25000, currency: 'XAF', created_at: new Date(Date.now() - 86400000).toISOString() },
-        ].filter((row) => filter === 'all' || row.status === filter))
-      : api<Tx[]>(`/wallet/transactions${filter === 'all' ? '' : `?status=${filter}`}`),
+    queryFn: () => api<Tx[]>(`/wallet/transactions${filter === 'all' ? '' : `?status=${filter}`}`),
   });
 
   const refreshWallet = () => Promise.all([
@@ -104,6 +98,7 @@ export default function WalletScreen() {
     mutationFn: async () => {
       const n = parseMoneyInput(amount);
       if (!Number.isSafeInteger(n) || n <= 0) throw new Error(t('wallet.invalidAmount'));
+      if (n < 100) throw new Error(t('wallet.minAmount'));
       if (!isValidCameroonLocal(phone)) throw new Error(t('wallet.invalidPhone'));
       return api<PaymentReq>(`/wallet/${mode === 'deposit' ? 'deposits' : 'withdrawals'}`, {
         method: 'POST',
@@ -151,20 +146,19 @@ export default function WalletScreen() {
     void AsyncStorage.setItem(HIDE_KEY, next ? '1' : '0');
   };
 
-  const gatewayReady = Boolean(
-    paylinkConfig.data?.fapshi_enabled ||
-    paylinkConfig.data?.nkwa_api_enabled ||
-    paylinkConfig.data?.deposit_paylink_configured ||
-    paylinkConfig.data?.withdrawal_paylink_configured,
-  );
   const gatewayLabel = paylinkConfig.data?.gateway === 'nkwa' ? 'Nkwa Pay' : 'Fapshi';
+  const parsedAmount = parseMoneyInput(amount);
+  const validAmount = Number.isSafeInteger(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
+  const activeFeePercent = mode === 'deposit'
+    ? (paylinkConfig.data?.deposit_fee_percent ?? 3.5)
+    : (paylinkConfig.data?.withdrawal_fee_percent ?? 0);
+  const feeAmount = validAmount > 0 && activeFeePercent > 0 ? Math.ceil((validAmount * activeFeePercent) / 100) : 0;
+  const netAmount = Math.max(0, validAmount - feeAmount);
 
   const openMode = (nextMode: 'deposit' | 'withdrawal') => {
     setMode(nextMode);
     setMessage(null);
-    if (gatewayReady && provider === 'sandbox') {
-      setProvider(detectCameroonProvider(phone) ?? 'mtn');
-    }
+    setProvider(detectCameroonProvider(phone) ?? 'mtn');
   };
 
   const detected = detectCameroonProvider(phone);
@@ -215,7 +209,7 @@ export default function WalletScreen() {
               const clean = sanitizeCameroonLocal(v);
               setPhone(clean);
               const d = detectCameroonProvider(clean);
-              if (d && provider !== 'sandbox') setProvider(d);
+              if (d) setProvider(d);
             }}
             maxLength={CAMEROON_LOCAL_LENGTH}
             keyboardType="number-pad"
@@ -224,20 +218,34 @@ export default function WalletScreen() {
           />
           <Text size="sm" weight="600">{t('wallet.provider')}</Text>
           <Row>
-            {(['mtn', 'orange', 'sandbox'] as const).map((p) => (
+            {(['mtn', 'orange'] as const).map((p) => (
               <Chip key={p} label={t(`wallet.${p}`)} selected={provider === p} onPress={() => setProvider(p)} />
             ))}
           </Row>
           {detected && <Text size="xs" muted>{t('wallet.suggested', { provider: t(`wallet.${detected}`) })}</Text>}
-          {provider !== 'sandbox' && <Text size="xs" muted>{t('wallet.paylinkNote', { gateway: gatewayLabel })}</Text>}
+          {validAmount > 0 && (
+            <View className="gap-1.5 rounded-xl bg-surface-alt p-3">
+              <View className="flex-row items-center justify-between">
+                <Text size="xs" muted>{feeAmount > 0 ? t('wallet.feeLabel', { percent: activeFeePercent }) : t('wallet.feeFreeLabel')}</Text>
+                {feeAmount > 0 ? (
+                  <Text size="xs" weight="600">{`−${formatNumber(feeAmount)} ${currencyLabel('XAF')}`}</Text>
+                ) : (
+                  <Text size="xs" weight="600" color={th.success}>{t('wallet.feeFreeValue')}</Text>
+                )}
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text size="sm" weight="700">{t(mode === 'deposit' ? 'wallet.netCredit' : 'wallet.netReceive')}</Text>
+                <Text size="sm" weight="700" color={th.primary}>{`${formatNumber(netAmount)} ${currencyLabel('XAF')}`}</Text>
+              </View>
+            </View>
+          )}
+          <Text size="xs" muted>{t('wallet.paylinkNote', { gateway: gatewayLabel })}</Text>
           <Button
             title={t(
-              provider !== 'sandbox'
-                ? (mode === 'deposit' ? 'wallet.submitDepositPaylink' : 'wallet.submitWithdrawalPaylink')
-                : (mode === 'deposit' ? 'wallet.submitDeposit' : 'wallet.submitWithdrawal'),
+              mode === 'deposit' ? 'wallet.submitDepositPaylink' : 'wallet.submitWithdrawalPaylink',
               { gateway: gatewayLabel },
             )}
-            icon={provider !== 'sandbox' ? 'open-outline' : undefined}
+            icon="open-outline"
             loading={action.isPending}
             onPress={() => action.mutate()}
           />

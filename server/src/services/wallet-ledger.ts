@@ -27,15 +27,52 @@ export async function postMoney(userId: string, key: string, kind: string, amoun
 export async function settlePayment(request: any, status: 'succeeded' | 'failed') {
   if (request.status === 'succeeded' || request.status === 'failed') return request;
   const { own, clearing } = await walletContext(request.user_id, request.provider);
+  const rawNet = Number(request?.metadata?.net_amount);
+  const netAmount = Number.isSafeInteger(rawNet) && rawNet > 0 && rawNet <= Number(request.amount)
+    ? rawNet
+    : Number(request.amount);
+  const feeAmount = Math.max(0, Number(request?.metadata?.fee_amount ?? 0));
+  const feePercent = Math.max(0, Number(request?.metadata?.fee_percent ?? 0));
+  const feeMeta = {
+    payment_request_id: request.id,
+    gross_amount: Number(request.amount),
+    fee_amount: feeAmount,
+    fee_percent: feePercent,
+    net_amount: netAmount,
+  };
   if (request.direction === 'deposit' && status === 'succeeded') {
-    const tx = await postMoney(request.user_id, `${request.idempotency_key}:credit`, 'deposit', request.amount, [{ account_id: own.id, amount: request.amount }, { account_id: clearing.id, amount: -request.amount }], { payment_request_id: request.id });
+    const tx = await postMoney(
+      request.user_id,
+      `${request.idempotency_key}:credit`,
+      'deposit',
+      netAmount,
+      [{ account_id: own.id, amount: netAmount }, { account_id: clearing.id, amount: -netAmount }],
+      feeMeta,
+    );
     request.transaction_id = tx.id;
   }
   if (request.direction === 'withdrawal') {
     const { data: hold } = await adminClient.from('ledger_accounts').select('id').eq('user_id', request.user_id).eq('code', 'withdrawal_hold').single();
     if (!hold) throw new AppError(500, 'WALLET_ERROR', 'Withdrawal hold account is missing');
-    if (status === 'succeeded') await postMoney(request.user_id, `${request.idempotency_key}:settle`, 'adjustment', request.amount, [{ account_id: hold.id, amount: -request.amount }, { account_id: clearing.id, amount: request.amount }], { payment_request_id: request.id });
-    else await postMoney(request.user_id, `${request.idempotency_key}:reverse`, 'reversal', request.amount, [{ account_id: hold.id, amount: -request.amount }, { account_id: own.id, amount: request.amount }], { payment_request_id: request.id });
+    if (status === 'succeeded') {
+      await postMoney(
+        request.user_id,
+        `${request.idempotency_key}:settle`,
+        'adjustment',
+        request.amount,
+        [{ account_id: hold.id, amount: -request.amount }, { account_id: clearing.id, amount: request.amount }],
+        feeMeta,
+      );
+    } else {
+      await postMoney(
+        request.user_id,
+        `${request.idempotency_key}:reverse`,
+        'reversal',
+        request.amount,
+        [{ account_id: hold.id, amount: -request.amount }, { account_id: own.id, amount: request.amount }],
+        { payment_request_id: request.id },
+      );
+    }
   }
   const { data, error } = await adminClient.from('payment_requests').update({ status, transaction_id: request.transaction_id, completed_at: new Date().toISOString() }).eq('id', request.id).select().single();
   if (error) throw new AppError(500, 'WALLET_ERROR', error.message);

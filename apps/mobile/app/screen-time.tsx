@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Switch, View } from 'react-native';
@@ -13,15 +12,13 @@ import { useTheme } from '../src/theme/useTheme';
 type Rule = { id: string; app_identifier: string; app_name: string; daily_limit_minutes: number; block_minutes: 60 | 120; commitment_mode: boolean; enabled: boolean; blocked_until: string | null };
 export default function ScreenTime() {
   const { t } = useTranslation(); const theme = useTheme(); const qc = useQueryClient();
-  const { preview } = useLocalSearchParams<{ preview?: string }>();
   const [name, setName] = useState(''); const [identifier, setIdentifier] = useState('');
   const [limit, setLimit] = useState(30); const [duration, setDuration] = useState<60 | 120>(60);
-  const [commitment, setCommitment] = useState(false); const [adding, setAdding] = useState(process.env.EXPO_PUBLIC_VISUAL_TESTS === '1' && preview === 'form');
-  const visual = process.env.EXPO_PUBLIC_VISUAL_TESTS === '1';
-  const available = screenTimeCapability() || (visual && preview === 'form');
-  const rules = useQuery({ queryKey: ['screen-time-rules'], queryFn: () => visual ? Promise.resolve(preview === 'empty' ? [] : [{ id: 'preview', app_identifier: 'com.example.focus', app_name: 'Focus', daily_limit_minutes: 30, block_minutes: 60, commitment_mode: true, enabled: true, blocked_until: null }] as Rule[]) : api<Rule[]>('/screen-time/rules') });
-  const usage = useQuery({ queryKey: ['screen-time-usage'], queryFn: () => visual ? Promise.resolve(preview === 'empty' ? [] : [{ app_identifier: 'com.example.focus', used_on: new Date().toISOString().slice(0, 10), minutes: 24 }] as DailyUsage[]) : api<DailyUsage[]>('/screen-time/usage') });
-  const apps = useQuery({ queryKey: ['installed-apps'], queryFn: () => visual ? Promise.resolve([{ identifier: 'com.example.focus', name: 'Focus' }] as InstalledApp[]) : screenTimeNative!.installedApps(), enabled: available && adding });
+  const [commitment, setCommitment] = useState(false); const [adding, setAdding] = useState(false);
+  const available = screenTimeCapability();
+  const rules = useQuery({ queryKey: ['screen-time-rules'], queryFn: () => api<Rule[]>('/screen-time/rules') });
+  const usage = useQuery({ queryKey: ['screen-time-usage'], queryFn: () => api<DailyUsage[]>('/screen-time/usage') });
+  const apps = useQuery({ queryKey: ['installed-apps'], queryFn: () => screenTimeNative!.installedApps(), enabled: available && adding });
   const usagePermission = available && !!screenTimeNative?.hasUsagePermission();
   const accessibilityPermission = available && !!screenTimeNative?.hasAccessibilityPermission();
   const refreshUsage = async () => {

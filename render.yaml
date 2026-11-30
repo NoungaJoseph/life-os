@@ -28,6 +28,10 @@ services:
         value: sandbox
       - key: PAYMENTS_WEBHOOK_SECRET
         sync: false
+      - key: DEPOSIT_FEE_PERCENT
+        value: '3.5'
+      - key: WITHDRAWAL_FEE_PERCENT
+        value: '0'
       - key: PUBLIC_API_URL
         sync: false
       - key: FAPSHI_API_USER

@@ -5,7 +5,7 @@ import { Dashboard, GoalView, InsightsPayload, Task } from './types';
 
 function useAuthQueryEnabled() {
   const { session } = useSession();
-  return Boolean(session) || process.env.EXPO_PUBLIC_VISUAL_TESTS === '1';
+  return Boolean(session);
 }
 
 export const useDashboard = () => {

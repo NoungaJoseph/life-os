@@ -59,11 +59,10 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const chosen = useChosenLanguage();
   const introSeen = useIntroSeen();
   const group = segments[0] as string | undefined;
-  const visualTutorial = process.env.EXPO_PUBLIC_VISUAL_TESTS === '1' && ['tutorial','wallet','vault','groups','group','group-create','group-join','transformation','screen-time'].includes(group ?? '');
   const profileQ = useQuery({
     queryKey: ['profile'],
     queryFn: () => api<Profile>('/profile'),
-    enabled: !visualTutorial && !!session && !(lock.hasPin && lock.locked),
+    enabled: !!session && !(lock.hasPin && lock.locked),
     retry: 1,
   });
   useEffect(() => { void loadLanguage(); }, []);
@@ -77,7 +76,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   useEffect(() => { setRevokedHandler(() => { void signOutDevice(); }); return () => setRevokedHandler(null); }, []);
 
   const decision = resolveGateRoute({
-    visualTutorial,
+    visualTutorial: false,
     loading,
     chosenLanguage: chosen,
     introSeen,
@@ -96,7 +95,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   }, [fontsReady, decision.waiting, decision.redirect, router]);
 
   const showOverlay = !fontsReady || decision.waiting || Boolean(decision.redirect);
-  const promptActive = fontsReady && !decision.waiting && !decision.redirect && !visualTutorial && !!session && !(lock.hasPin && lock.locked) && !['evening-checkin', 'morning-plan', 'onboarding', 'create-pin', 'tutorial', 'language', '(auth)', 'unlock'].includes(group ?? '');
+  const promptActive = fontsReady && !decision.waiting && !decision.redirect && !!session && !(lock.hasPin && lock.locked) && !['evening-checkin', 'morning-plan', 'onboarding', 'create-pin', 'tutorial', 'language', '(auth)', 'unlock'].includes(group ?? '');
   return (
     <View className="flex-1 bg-bg" style={themeVars(scheme)}>
     {!online && <View className="bg-[#14213D] pb-1.5 pt-8"><Text size="xs" color="#E9D9A6" style={{ textAlign: 'center' }}>{t('common.offline')}</Text></View>}

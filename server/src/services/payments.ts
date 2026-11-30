@@ -56,6 +56,26 @@ export function mapFapshiStatus(raw: unknown): PaymentStatus {
   return 'processing';
 }
 
+export type PaymentFeeBreakdown = {
+  grossAmount: number;
+  feePercent: number;
+  feeAmount: number;
+  netAmount: number;
+};
+
+export function computePaymentFee(grossAmount: number, feePercent: number): PaymentFeeBreakdown {
+  if (!Number.isSafeInteger(grossAmount) || grossAmount <= 0) {
+    throw new Error('Payment amount must be a positive integer');
+  }
+  const pct = Math.max(0, Math.min(20, Number(feePercent) || 0));
+  const feeAmount = pct > 0 ? Math.ceil((grossAmount * pct) / 100) : 0;
+  const netAmount = grossAmount - feeAmount;
+  if (netAmount <= 0) {
+    throw new Error('Payment amount is too small after processing fee');
+  }
+  return { grossAmount, feePercent: pct, feeAmount, netAmount };
+}
+
 export function mapNkwaStatus(raw: unknown): PaymentStatus {
   const s = String(raw ?? '').trim().toUpperCase();
   if (s === 'SUCCESSFUL' || s === 'COMPLETE' || s === 'COMPLETED' || s === 'SUCCEEDED') return 'succeeded';
