@@ -2,9 +2,9 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { adminClient } from '../config/supabase';
 import { validate } from '../middleware/validate';
-import { paymentProvider, nkwaPayConfig } from '../services/payment-provider';
+import { activePaymentGateway, fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
 import { postMoney, settlePayment, walletContext } from '../services/wallet-ledger';
-import { resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
+import { buildHostedPaylinkUrl, resolvePaylinkUrl, syncPaymentRequest } from './paylink.routes';
 import { asyncHandler } from '../utils/asyncHandler';
 import { badRequest, AppError, forbidden, notFound } from '../utils/errors';
 import { created, ok } from '../utils/response';
@@ -37,12 +37,17 @@ walletRouter.get('/wallet/transactions', validate(transactionListQuery, 'query')
 }));
 
 walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {
-  const cfg = nkwaPayConfig();
+  const nkwa = nkwaPayConfig();
+  const fapshi = fapshiConfig();
+  const gateway = activePaymentGateway('mtn');
   ok(res, {
-    nkwa_api_enabled: cfg.apiEnabled,
-    deposit_paylink_configured: Boolean(cfg.depositPaylinkUrl),
-    withdrawal_paylink_configured: Boolean(cfg.withdrawalPaylinkUrl),
-    mode: cfg.mode,
+    gateway,
+    fapshi_enabled: fapshi.apiEnabled,
+    fapshi_payout_enabled: fapshi.payoutEnabled,
+    nkwa_api_enabled: nkwa.apiEnabled,
+    deposit_paylink_configured: Boolean(fapshi.apiEnabled || nkwa.depositPaylinkUrl),
+    withdrawal_paylink_configured: Boolean(fapshi.payoutEnabled || nkwa.withdrawalPaylinkUrl),
+    mode: fapshi.mode,
   });
 }));
 
@@ -85,11 +90,49 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
     try { const tx=await postMoney(userId,`${idempotencyKey}:hold`,'withdrawal',body.amount,[{account_id:own.id,amount:-body.amount},{account_id:hold.id,amount:body.amount}],{stage:'hold',payment_request_id:inserted.data.id}); await adminClient.from('payment_requests').update({transaction_id:tx.id}).eq('id',inserted.data.id); inserted.data.transaction_id=tx.id; }
     catch(e){ await adminClient.from('payment_requests').update({status:'failed',failure_code:'HOLD_FAILED',completed_at:new Date().toISOString()}).eq('id',inserted.data.id); throw e; }
   }
-  const provider=paymentProvider(body.provider); let result;
-  try { result=direction==='deposit'?await provider.requestDeposit({requestId:inserted.data.id,amount:body.amount,currency:'XAF',phone:body.phone,direction}):await provider.requestWithdrawal({requestId:inserted.data.id,amount:body.amount,currency:'XAF',phone:body.phone,direction}); }
-  catch(e){ if(direction==='withdrawal') await settlePayment(inserted.data,'failed'); throw new AppError(503,'PROVIDER_UNAVAILABLE',(e as Error).message); }
-  await adminClient.from('payment_requests').update({provider_reference:result.reference,status:result.status}).eq('id',inserted.data.id);
-  const finalRow = result.status==='succeeded'||result.status==='failed'? await settlePayment({...inserted.data,provider_reference:result.reference,status:'processing'},result.status):{...inserted.data,provider_reference:result.reference,status:result.status};
+  const provider = paymentProvider(body.provider);
+  const redirectUrl = buildHostedPaylinkUrl(req, String(inserted.data.id));
+  let result;
+  try {
+    result =
+      direction === 'deposit'
+        ? await provider.requestDeposit({
+            requestId: inserted.data.id,
+            userId,
+            amount: body.amount,
+            currency: 'XAF',
+            phone: body.phone,
+            direction,
+            redirectUrl,
+          })
+        : await provider.requestWithdrawal({
+            requestId: inserted.data.id,
+            userId,
+            amount: body.amount,
+            currency: 'XAF',
+            phone: body.phone,
+            direction,
+            redirectUrl,
+          });
+  } catch (e) {
+    if (direction === 'withdrawal') await settlePayment(inserted.data, 'failed');
+    throw new AppError(503, 'PROVIDER_UNAVAILABLE', (e as Error).message);
+  }
+  const gateway = activePaymentGateway(body.provider);
+  const nextMetadata = {
+    ...(inserted.data.metadata && typeof inserted.data.metadata === 'object' ? inserted.data.metadata : {}),
+    gateway,
+    ...(result.paylinkUrl ? { paylink_url: result.paylinkUrl } : {}),
+  };
+  await adminClient
+    .from('payment_requests')
+    .update({ provider_reference: result.reference, status: result.status, metadata: nextMetadata })
+    .eq('id', inserted.data.id);
+  const baseRow = { ...inserted.data, provider_reference: result.reference, status: result.status, metadata: nextMetadata };
+  const finalRow =
+    result.status === 'succeeded' || result.status === 'failed'
+      ? await settlePayment({ ...inserted.data, provider_reference: result.reference, status: 'processing', metadata: nextMetadata }, result.status)
+      : baseRow;
   return { ...finalRow, paylink_url: result.paylinkUrl ?? resolvePaylinkUrl(req, finalRow) };
 }
 walletRouter.post('/wallet/deposits', validate(paymentRequestSchema), asyncHandler(async(req,res)=>created(res,await startPayment(req,'deposit'))));

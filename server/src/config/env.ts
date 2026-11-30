@@ -24,6 +24,12 @@ const schema = z.object({
   NKWA_PAY_WEBHOOK_SECRET: z.string().optional(),
   NKWA_PAY_DEPOSIT_PAYLINK_URL: z.string().url().optional().or(z.literal('')),
   NKWA_PAY_WITHDRAWAL_PAYLINK_URL: z.string().url().optional().or(z.literal('')),
+  FAPSHI_API_USER: z.string().optional(),
+  FAPSHI_API_KEY: z.string().optional(),
+  FAPSHI_PAYOUT_API_USER: z.string().optional(),
+  FAPSHI_PAYOUT_API_KEY: z.string().optional(),
+  FAPSHI_BASE_URL: z.string().url().optional().or(z.literal('')),
+  FAPSHI_WEBHOOK_SECRET: z.string().optional(),
   PUBLIC_API_URL: z.string().url().optional().or(z.literal('')),
 }).superRefine((value, ctx) => {
   if (value.NODE_ENV === 'production' && value.PAYMENTS_WEBHOOK_SECRET === 'development-only-change-me') {
@@ -45,4 +51,7 @@ export const env = {
   nkwaPayBaseUrl:
     parsed.data.NKWA_PAY_BASE_URL ||
     (parsed.data.PAYMENTS_MODE === 'live' ? 'https://api.pay.mynkwa.com' : 'https://api.pay.staging.mynkwa.com'),
+  fapshiBaseUrl:
+    parsed.data.FAPSHI_BASE_URL ||
+    (parsed.data.PAYMENTS_MODE === 'live' ? 'https://live.fapshi.com' : 'https://sandbox.fapshi.com'),
 };

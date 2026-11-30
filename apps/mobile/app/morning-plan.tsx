@@ -89,6 +89,7 @@ export default function MorningPlan() {
       return api('/tasks', { method: 'POST', body: { title: taskTitle.trim(), priority: taskPrio, due_date: today } });
     },
     onSuccess: () => {
+      void markMorningPlanDone(localDateKey());
       success();
       setTaskTitle('');
       setErr(null);
@@ -110,6 +111,7 @@ export default function MorningPlan() {
         },
       }),
     onSuccess: (_d, vars) => {
+      void markMorningPlanDone(localDateKey());
       success();
       setMealInputs((m) => ({ ...m, [vars.slot]: '' }));
       setErr(null);
@@ -125,6 +127,7 @@ export default function MorningPlan() {
         body: { logged_on: today, meal_type: slot, description: description.trim() },
       }),
     onSuccess: (_d, vars) => {
+      void markMorningPlanDone(localDateKey());
       success();
       setMealInputs((m) => ({ ...m, [vars.slot]: '' }));
       setErr(null);
@@ -146,12 +149,15 @@ export default function MorningPlan() {
       });
     },
     onSuccess: async () => {
-      await markMorningPlanDone(today);
+      await markMorningPlanDone(localDateKey());
       success();
       setErr(null);
       setSavedBanner(true);
       void qc.invalidateQueries({ queryKey: ['daily-schedule', today] });
+      void qc.invalidateQueries({ queryKey: ['daily-schedule', localDateKey()] });
       void refreshAll();
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
     },
     onError: (e) => setErr(errorMessage(e, t)),
   });

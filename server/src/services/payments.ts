@@ -3,13 +3,21 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export type PaymentOperator = 'mtn' | 'orange' | 'sandbox';
 export type PaymentDirection = 'deposit' | 'withdrawal';
 export type PaymentStatus = 'pending' | 'processing' | 'succeeded' | 'failed';
-export type PaymentRequestInput = { requestId: string; amount: number; currency: 'XAF'; phone: string; direction: PaymentDirection };
+export type PaymentRequestInput = {
+  requestId: string;
+  userId?: string;
+  amount: number;
+  currency: 'XAF';
+  phone: string;
+  direction: PaymentDirection;
+  redirectUrl?: string;
+};
 export type ProviderResult = { reference: string; status: PaymentStatus; paylinkUrl?: string };
 
 export interface PaymentProvider {
   requestDeposit(input: PaymentRequestInput): Promise<ProviderResult>;
   requestWithdrawal(input: PaymentRequestInput): Promise<ProviderResult>;
-  getStatus(reference: string): Promise<PaymentStatus>;
+  getStatus(reference: string, direction?: PaymentDirection): Promise<PaymentStatus>;
   verifyWebhook(rawBody: string, signature: string): boolean;
 }
 
@@ -33,6 +41,19 @@ export function normalizeCameroonApiPhone(phone: string): string {
   if (digits.startsWith('237') && digits.length === 12) return digits;
   const local = digits.replace(/^237/, '').replace(/^0+/, '');
   return local.length === 9 ? `237${local}` : digits;
+}
+
+export function normalizeCameroonLocalPhone(phone: string): string {
+  const local = phone.replace(/\D/g, '').replace(/^00237/, '').replace(/^237/, '').replace(/^0+/, '');
+  return local;
+}
+
+export function mapFapshiStatus(raw: unknown): PaymentStatus {
+  const s = String(raw ?? '').trim().toUpperCase();
+  if (s === 'SUCCESSFUL' || s === 'COMPLETED' || s === 'SUCCEEDED') return 'succeeded';
+  if (s === 'FAILED' || s === 'EXPIRED' || s === 'CANCELLED' || s === 'CANCELED') return 'failed';
+  if (s === 'CREATED') return 'pending';
+  return 'processing';
 }
 
 export function mapNkwaStatus(raw: unknown): PaymentStatus {
@@ -77,6 +98,166 @@ export class SandboxProvider implements PaymentProvider {
   requestWithdrawal(input: PaymentRequestInput) { return this.request(input); }
   async getStatus(reference: string) { return this.statuses.get(reference) ?? 'pending'; }
   verifyWebhook(rawBody: string, signature: string) { return verifyHmac(rawBody, signature, this.secret); }
+}
+
+export class FapshiProvider implements PaymentProvider {
+  private readonly fetcher: typeof fetch;
+  private readonly baseUrl: string;
+  private readonly payoutApiUser?: string;
+  private readonly payoutApiKey?: string;
+  private readonly webhookSecret: string;
+
+  constructor(
+    private readonly apiUser: string,
+    private readonly apiKey: string,
+    baseUrl: string,
+    options?: {
+      payoutApiUser?: string;
+      payoutApiKey?: string;
+      webhookSecret?: string;
+      fetcher?: typeof fetch;
+    },
+  ) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.payoutApiUser = options?.payoutApiUser;
+    this.payoutApiKey = options?.payoutApiKey;
+    this.webhookSecret = options?.webhookSecret ?? '';
+    this.fetcher = options?.fetcher ?? fetch;
+  }
+
+  private async parseJsonResponse(res: Response): Promise<any> {
+    const text = await res.text();
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async requestDeposit(input: PaymentRequestInput): Promise<ProviderResult> {
+    if (input.amount < 100) {
+      throw new Error('Minimum Fapshi deposit amount is 100 XAF');
+    }
+    const res = await this.fetcher(`${this.baseUrl}/initiate-pay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apiuser: this.apiUser,
+        apikey: this.apiKey,
+      },
+      body: JSON.stringify({
+        amount: input.amount,
+        externalId: input.requestId,
+        ...(input.userId ? { userId: input.userId } : {}),
+        ...(input.redirectUrl ? { redirectUrl: input.redirectUrl } : {}),
+        message: `MY LIFE OS Deposit ${input.requestId.slice(0, 8)}`,
+      }),
+    });
+
+    const json = await this.parseJsonResponse(res);
+    if (!res.ok) {
+      throw new Error(json?.message ?? json?.error ?? `Fapshi initiate-pay failed (${res.status})`);
+    }
+
+    const transId = json?.transId;
+    const link = json?.link;
+    if (typeof transId !== 'string' || !transId || typeof link !== 'string' || !link) {
+      throw new Error('Fapshi response missing transId or payment link');
+    }
+
+    return { reference: transId, status: 'pending', paylinkUrl: link };
+  }
+
+  async requestWithdrawal(input: PaymentRequestInput): Promise<ProviderResult> {
+    if (!this.payoutApiUser || !this.payoutApiKey) {
+      throw new Error('Fapshi payouts are not configured yet (set FAPSHI_PAYOUT_API_USER and FAPSHI_PAYOUT_API_KEY)');
+    }
+    if (input.amount < 100) {
+      throw new Error('Minimum Fapshi withdrawal amount is 100 XAF');
+    }
+    if (input.amount > 500000) {
+      throw new Error('Maximum Fapshi withdrawal per transaction is 500,000 XAF');
+    }
+
+    const localPhone = normalizeCameroonLocalPhone(input.phone);
+    const detected = detectCameroonOperator(localPhone);
+    const medium = detected === 'mtn' ? 'mobile money' : detected === 'orange' ? 'orange money' : undefined;
+
+    const res = await this.fetcher(`${this.baseUrl}/payout`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apiuser: this.payoutApiUser,
+        apikey: this.payoutApiKey,
+      },
+      body: JSON.stringify({
+        amount: input.amount,
+        phone: localPhone,
+        ...(medium ? { medium } : {}),
+        externalId: input.requestId,
+        ...(input.userId ? { userId: input.userId } : {}),
+        message: `MY LIFE OS Withdrawal ${input.requestId.slice(0, 8)}`,
+      }),
+    });
+
+    const json = await this.parseJsonResponse(res);
+    if (!res.ok) {
+      throw new Error(json?.message ?? json?.error ?? `Fapshi payout failed (${res.status})`);
+    }
+
+    const transId = json?.transId;
+    if (typeof transId !== 'string' || !transId) {
+      throw new Error('Fapshi payout response missing transId');
+    }
+
+    return {
+      reference: transId,
+      status: json?.status ? mapFapshiStatus(json.status) : 'processing',
+    };
+  }
+
+  private async fetchStatus(reference: string, apiUser: string, apiKey: string): Promise<{ res: Response; json: any }> {
+    const res = await this.fetcher(`${this.baseUrl}/payment-status/${encodeURIComponent(reference)}`, {
+      method: 'GET',
+      headers: {
+        apiuser: apiUser,
+        apikey: apiKey,
+      },
+    });
+    const json = await this.parseJsonResponse(res);
+    return { res, json };
+  }
+
+  async getStatus(reference: string, direction?: PaymentDirection): Promise<PaymentStatus> {
+    if (direction === 'withdrawal' && this.payoutApiUser && this.payoutApiKey) {
+      const { res, json } = await this.fetchStatus(reference, this.payoutApiUser, this.payoutApiKey);
+      if (!res.ok) {
+        throw new Error(json?.message ?? json?.error ?? `Fapshi status check failed (${res.status})`);
+      }
+      return mapFapshiStatus(json?.status);
+    }
+
+    const primary = await this.fetchStatus(reference, this.apiUser, this.apiKey);
+    if (!direction && primary.res.status === 404 && this.payoutApiUser && this.payoutApiKey) {
+      const fallback = await this.fetchStatus(reference, this.payoutApiUser, this.payoutApiKey);
+      if (!fallback.res.ok) {
+        throw new Error(fallback.json?.message ?? fallback.json?.error ?? `Fapshi status check failed (${fallback.res.status})`);
+      }
+      return mapFapshiStatus(fallback.json?.status);
+    }
+
+    if (!primary.res.ok) {
+      throw new Error(primary.json?.message ?? primary.json?.error ?? `Fapshi status check failed (${primary.res.status})`);
+    }
+    return mapFapshiStatus(primary.json?.status);
+  }
+
+  verifyWebhook(rawBody: string, signature: string): boolean {
+    if (this.webhookSecret && signature) {
+      return verifyHmac(rawBody, signature, this.webhookSecret);
+    }
+    return false;
+  }
 }
 
 export class NkwaPayProvider implements PaymentProvider {
@@ -212,7 +393,7 @@ export class PaylinkOnlyProvider implements PaymentProvider {
 abstract class LiveProviderStub implements PaymentProvider {
   constructor(protected secret: string, private providerName: string) {}
   protected unavailable(): never {
-    throw new Error(`${this.providerName} provider is not configured (set NKWA_PAY_API_KEY or NKWA_PAY_DEPOSIT_PAYLINK_URL)`);
+    throw new Error(`${this.providerName} provider is not configured (set FAPSHI_API_USER / FAPSHI_API_KEY or NKWA_PAY_API_KEY)`);
   }
   async requestDeposit(_input: PaymentRequestInput): Promise<ProviderResult> { return this.unavailable(); }
   async requestWithdrawal(_input: PaymentRequestInput): Promise<ProviderResult> { return this.unavailable(); }

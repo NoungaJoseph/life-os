@@ -13,6 +13,7 @@ import { makeEventReminderCopy, syncCalendarEventNotifications } from '../lib/ev
 import { ensureLocalNotificationPermission } from '../lib/notificationsSetup';
 import { enablePush } from '../lib/push';
 import {
+  MealSlot,
   activeMealSlot,
   shouldPromptMealFollowUp,
   shouldPromptMorningPlan,
@@ -21,6 +22,7 @@ import {
   dismissMealSlotToday,
   dismissMorningToday,
   loadRoutineState,
+  markMorningPlanDone,
   snoozeMealFollowUp,
   snoozeMorning,
   syncRoutineNotifications,
@@ -149,6 +151,30 @@ export function RoutinePrompts({ active }: { active: boolean }) {
     lunch: routine.lunchTime,
     dinner: routine.dinnerTime,
   };
+  const showMorningCandidate =
+    active &&
+    routine.loaded &&
+    !isEveningPromptDue(evening, now) &&
+    shouldPromptMorningPlan({
+      now,
+      morningTime: routine.morningTime,
+      doneDate: routine.morningDoneDate,
+      dismissedDate: routine.morningDismissedDate,
+      snoozeUntil: routine.morningSnoozeUntil,
+      enabled: routine.morningEnabled,
+    });
+  const scheduleQ = useQuery({
+    queryKey: ['daily-schedule', today],
+    queryFn: () => api<{ id: string }[]>(`/daily-schedules?from=${today}&to=${today}&pageSize=1`),
+    enabled: showMorningCandidate,
+  });
+  const serverScheduleDone = (scheduleQ.data?.length ?? 0) > 0;
+  useEffect(() => {
+    if (showMorningCandidate && serverScheduleDone) {
+      void markMorningPlanDone(today);
+    }
+  }, [showMorningCandidate, serverScheduleDone, today]);
+
   const candidateSlot = routine.loaded && routine.mealsEnabled ? activeMealSlot(now, mealTimes) : null;
 
   const foodLogsQ = useQuery({
@@ -169,14 +195,18 @@ export function RoutinePrompts({ active }: { active: boolean }) {
 
   const logMeal = useMutation({
     mutationFn: ({ slot, description }: { slot: string; description: string }) =>
-      api('/food-logs', {
+      api<FoodLog>('/food-logs', {
         method: 'POST',
         body: { logged_on: today, meal_type: slot, description: description.trim() },
       }),
-    onSuccess: () => {
+    onSuccess: (createdLog, vars) => {
       success();
       setCustomMeal('');
       setErr(null);
+      qc.setQueryData<FoodLog[]>(['food-logs', today], (prev) =>
+        prev ? [...prev, createdLog] : [createdLog],
+      );
+      void dismissMealSlotToday(vars.slot as MealSlot, today);
       void qc.invalidateQueries({ queryKey: ['food-logs', today] });
     },
     onError: (e) => setErr(errorMessage(e, t)),
@@ -185,14 +215,7 @@ export function RoutinePrompts({ active }: { active: boolean }) {
   if (!active || !routine.loaded) return null;
   if (isEveningPromptDue(evening, now)) return null;
 
-  const showMorning = shouldPromptMorningPlan({
-    now,
-    morningTime: routine.morningTime,
-    doneDate: routine.morningDoneDate,
-    dismissedDate: routine.morningDismissedDate,
-    snoozeUntil: routine.morningSnoozeUntil,
-    enabled: routine.morningEnabled,
-  });
+  const showMorning = showMorningCandidate && !scheduleQ.isLoading && !serverScheduleDone;
 
   if (showMorning) {
     return (
@@ -208,7 +231,14 @@ export function RoutinePrompts({ active }: { active: boolean }) {
             </View>
             <Text size="sm" muted>{t('routine.morningPopup.body')}</Text>
             <View className="gap-2">
-              <Button title={t('routine.morningPopup.start')} icon="sunny-outline" onPress={() => router.push('/morning-plan')} />
+              <Button
+                title={t('routine.morningPopup.start')}
+                icon="sunny-outline"
+                onPress={() => {
+                  void snoozeMorning(30);
+                  router.push('/morning-plan');
+                }}
+              />
               <Button title={t('eveningCheckin.snooze15')} variant="ghost" onPress={() => void snoozeMorning(15)} />
             </View>
             <Pressable accessibilityRole="button" onPress={() => void dismissMorningToday(today)} className="items-center py-2">

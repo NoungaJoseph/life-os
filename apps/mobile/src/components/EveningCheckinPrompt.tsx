@@ -99,6 +99,7 @@ export function EveningCheckinPrompt({ active }: { active: boolean }) {
               title={t('eveningCheckin.startNow')}
               icon="moon-outline"
               onPress={() => {
+                void snoozeEveningCheckin(30);
                 router.push('/evening-checkin');
               }}
             />

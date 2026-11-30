@@ -25,6 +25,9 @@ import { useTheme } from '../src/theme/useTheme';
 type Wallet = { id: string; balance: number; currency: string; daily_limit: number };
 type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string };
 type PaylinkConfig = {
+  gateway?: 'sandbox' | 'fapshi' | 'nkwa' | 'unconfigured';
+  fapshi_enabled?: boolean;
+  fapshi_payout_enabled?: boolean;
   nkwa_api_enabled: boolean;
   deposit_paylink_configured: boolean;
   withdrawal_paylink_configured: boolean;
@@ -70,7 +73,7 @@ export default function WalletScreen() {
   const paylinkConfig = useQuery({
     queryKey: ['wallet', 'paylink-config'],
     queryFn: () => visual
-      ? Promise.resolve({ nkwa_api_enabled: true, deposit_paylink_configured: true, withdrawal_paylink_configured: true, mode: 'sandbox' } as PaylinkConfig)
+      ? Promise.resolve({ gateway: 'fapshi', fapshi_enabled: true, fapshi_payout_enabled: true, nkwa_api_enabled: true, deposit_paylink_configured: true, withdrawal_paylink_configured: true, mode: 'sandbox' } as PaylinkConfig)
       : api<PaylinkConfig>('/wallet/paylink-config'),
   });
   const payments = useQuery({
@@ -148,16 +151,18 @@ export default function WalletScreen() {
     void AsyncStorage.setItem(HIDE_KEY, next ? '1' : '0');
   };
 
-  const nkwaReady = Boolean(
+  const gatewayReady = Boolean(
+    paylinkConfig.data?.fapshi_enabled ||
     paylinkConfig.data?.nkwa_api_enabled ||
     paylinkConfig.data?.deposit_paylink_configured ||
     paylinkConfig.data?.withdrawal_paylink_configured,
   );
+  const gatewayLabel = paylinkConfig.data?.gateway === 'nkwa' ? 'Nkwa Pay' : 'Fapshi';
 
   const openMode = (nextMode: 'deposit' | 'withdrawal') => {
     setMode(nextMode);
     setMessage(null);
-    if (nkwaReady && provider === 'sandbox') {
+    if (gatewayReady && provider === 'sandbox') {
       setProvider(detectCameroonProvider(phone) ?? 'mtn');
     }
   };
@@ -224,12 +229,13 @@ export default function WalletScreen() {
             ))}
           </Row>
           {detected && <Text size="xs" muted>{t('wallet.suggested', { provider: t(`wallet.${detected}`) })}</Text>}
-          {provider !== 'sandbox' && <Text size="xs" muted>{t('wallet.paylinkNote')}</Text>}
+          {provider !== 'sandbox' && <Text size="xs" muted>{t('wallet.paylinkNote', { gateway: gatewayLabel })}</Text>}
           <Button
             title={t(
               provider !== 'sandbox'
                 ? (mode === 'deposit' ? 'wallet.submitDepositPaylink' : 'wallet.submitWithdrawalPaylink')
                 : (mode === 'deposit' ? 'wallet.submitDeposit' : 'wallet.submitWithdrawal'),
+              { gateway: gatewayLabel },
             )}
             icon={provider !== 'sandbox' ? 'open-outline' : undefined}
             loading={action.isPending}
@@ -242,14 +248,14 @@ export default function WalletScreen() {
       {activePaylink && activePaylink.paylink_url && (
         <Card className="gap-3">
           <View className="flex-row items-center justify-between gap-2">
-            <Text weight="700">{t('wallet.paylinkReady')}</Text>
+            <Text weight="700">{t('wallet.paylinkReady', { gateway: gatewayLabel })}</Text>
             <Pill
               label={t(`wallet.status.${activePaylink.status}`)}
               tone={activePaylink.status === 'succeeded' ? 'success' : activePaylink.status === 'failed' ? 'error' : 'warning'}
             />
           </View>
           <Text size="sm" muted>
-            {t('wallet.paylinkBody', { amount: formatNumber(activePaylink.amount), currency: currencyLabel(activePaylink.currency) })}
+            {t('wallet.paylinkBody', { gateway: gatewayLabel, amount: formatNumber(activePaylink.amount), currency: currencyLabel(activePaylink.currency) })}
           </Text>
           <Button title={t('wallet.openPaylink')} icon="open-outline" onPress={() => openUrl(activePaylink.paylink_url)} />
           <Row>
@@ -260,6 +266,7 @@ export default function WalletScreen() {
                 icon="share-outline"
                 onPress={() => void Share.share({
                   message: t('wallet.sharePaylinkMessage', {
+                    gateway: gatewayLabel,
                     amount: formatNumber(activePaylink.amount),
                     currency: currencyLabel(activePaylink.currency),
                     url: activePaylink.paylink_url,

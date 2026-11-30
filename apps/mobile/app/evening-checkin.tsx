@@ -208,7 +208,7 @@ export default function EveningCheckin() {
       return review;
     },
     onSuccess: async () => {
-      await markEveningCheckinDone(today);
+      await markEveningCheckinDone(localDateKey());
       success();
       setErr(null);
       setCompleted(true);

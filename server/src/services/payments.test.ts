@@ -3,9 +3,12 @@ import test from 'node:test';
 import {
   buildExternalPaylinkUrl,
   detectCameroonOperator,
+  FapshiProvider,
+  mapFapshiStatus,
   mapNkwaStatus,
   NkwaPayProvider,
   normalizeCameroonApiPhone,
+  normalizeCameroonLocalPhone,
   PaylinkOnlyProvider,
   SandboxProvider,
   signPaylinkToken,
@@ -113,5 +116,98 @@ test('PaylinkOnlyProvider builds deposit and withdrawal paylinks and requires co
   await assert.rejects(
     () => provider.requestWithdrawal({ requestId: 'r2', amount: 1000, currency: 'XAF', phone: '671063170', direction: 'withdrawal' }),
     /NKWA_PAY_WITHDRAWAL_PAYLINK_URL/,
+  );
+});
+
+test('normalizeCameroonLocalPhone and mapFapshiStatus handle Fapshi formats accurately', () => {
+  assert.equal(normalizeCameroonLocalPhone('+237 671 06 31 70'), '671063170');
+  assert.equal(normalizeCameroonLocalPhone('237690123456'), '690123456');
+  assert.equal(normalizeCameroonLocalPhone('00237670000000'), '670000000');
+  assert.equal(normalizeCameroonLocalPhone('670000000'), '670000000');
+
+  assert.equal(mapFapshiStatus('CREATED'), 'pending');
+  assert.equal(mapFapshiStatus('PENDING'), 'processing');
+  assert.equal(mapFapshiStatus('SUCCESSFUL'), 'succeeded');
+  assert.equal(mapFapshiStatus('FAILED'), 'failed');
+  assert.equal(mapFapshiStatus('EXPIRED'), 'failed');
+});
+
+test('FapshiProvider initiates paylink, executes payouts with payout creds, and checks status', async () => {
+  const calls: { url: string; method?: string; headers?: any; body?: string }[] = [];
+  const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method, headers: init?.headers, body: init?.body as string });
+    const u = String(url);
+    if (u.endsWith('/initiate-pay')) {
+      return new Response(JSON.stringify({ transId: 'fap_dep_1', link: 'https://checkout.fapshi.com/pay/fap_dep_1' }), { status: 200 });
+    }
+    if (u.endsWith('/payout')) {
+      return new Response(JSON.stringify({ transId: 'fap_wd_1', status: 'PENDING' }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ transId: 'fap_dep_1', status: 'SUCCESSFUL' }), { status: 200 });
+  }) as typeof fetch;
+
+  const provider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
+    payoutApiUser: 'pay-user',
+    payoutApiKey: 'pay-key',
+    fetcher: mockFetch,
+  });
+
+  const dep = await provider.requestDeposit({
+    requestId: '11111111-1111-1111-1111-111111111111',
+    userId: 'user-42',
+    amount: 5000,
+    currency: 'XAF',
+    phone: '+237670000000',
+    direction: 'deposit',
+    redirectUrl: 'https://lifeos-backend-gs37.onrender.com/paylinks/111?token=abc',
+  });
+  assert.equal(dep.reference, 'fap_dep_1');
+  assert.equal(dep.status, 'pending');
+  assert.equal(dep.paylinkUrl, 'https://checkout.fapshi.com/pay/fap_dep_1');
+  assert.equal(calls[0].url, 'https://sandbox.fapshi.com/initiate-pay');
+  assert.equal(calls[0].headers.apiuser, 'col-user');
+  assert.equal(calls[0].headers.apikey, 'col-key');
+  assert.deepEqual(JSON.parse(calls[0].body!), {
+    amount: 5000,
+    externalId: '11111111-1111-1111-1111-111111111111',
+    userId: 'user-42',
+    redirectUrl: 'https://lifeos-backend-gs37.onrender.com/paylinks/111?token=abc',
+    message: 'MY LIFE OS Deposit 11111111',
+  });
+
+  await assert.rejects(
+    () => provider.requestDeposit({ requestId: 'r-small', amount: 50, currency: 'XAF', phone: '670000000', direction: 'deposit' }),
+    /Minimum Fapshi deposit amount is 100 XAF/,
+  );
+
+  const wd = await provider.requestWithdrawal({
+    requestId: '22222222-2222-2222-2222-222222222222',
+    amount: 2500,
+    currency: 'XAF',
+    phone: '+237 690 00 00 00',
+    direction: 'withdrawal',
+  });
+  assert.equal(wd.reference, 'fap_wd_1');
+  assert.equal(wd.status, 'processing');
+  assert.equal(calls[1].url, 'https://sandbox.fapshi.com/payout');
+  assert.equal(calls[1].headers.apiuser, 'pay-user');
+  assert.equal(calls[1].headers.apikey, 'pay-key');
+  assert.deepEqual(JSON.parse(calls[1].body!), {
+    amount: 2500,
+    phone: '690000000',
+    medium: 'orange money',
+    externalId: '22222222-2222-2222-2222-222222222222',
+    message: 'MY LIFE OS Withdrawal 22222222',
+  });
+
+  assert.equal(await provider.getStatus('fap_dep_1', 'deposit'), 'succeeded');
+  assert.equal(calls[2].headers.apiuser, 'col-user');
+  assert.equal(await provider.getStatus('fap_wd_1', 'withdrawal'), 'succeeded');
+  assert.equal(calls[3].headers.apiuser, 'pay-user');
+
+  const collectOnly = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com', { fetcher: mockFetch });
+  await assert.rejects(
+    () => collectOnly.requestWithdrawal({ requestId: 'w-no-key', amount: 1000, currency: 'XAF', phone: '670000000', direction: 'withdrawal' }),
+    /FAPSHI_PAYOUT_API_USER/,
   );
 });

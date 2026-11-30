@@ -28,6 +28,16 @@ services:
         value: sandbox
       - key: PAYMENTS_WEBHOOK_SECRET
         sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: FAPSHI_API_USER
+        sync: false
+      - key: FAPSHI_API_KEY
+        sync: false
+      - key: FAPSHI_PAYOUT_API_USER
+        sync: false
+      - key: FAPSHI_PAYOUT_API_KEY
+        sync: false
       - key: MTN_MOMO_API_KEY
         sync: false
       - key: ORANGE_MONEY_API_KEY

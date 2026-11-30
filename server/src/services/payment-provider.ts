@@ -1,5 +1,6 @@
 import { env } from '../config/env';
 import {
+  FapshiProvider,
   MtnProvider,
   NkwaPayProvider,
   OrangeProvider,
@@ -8,6 +9,23 @@ import {
   PaymentProvider,
   SandboxProvider,
 } from './payments';
+
+export function fapshiConfig() {
+  const apiUser = env.FAPSHI_API_USER?.trim() || '';
+  const apiKey = env.FAPSHI_API_KEY?.trim() || '';
+  const payoutApiUser = env.FAPSHI_PAYOUT_API_USER?.trim() || '';
+  const payoutApiKey = env.FAPSHI_PAYOUT_API_KEY?.trim() || '';
+  return {
+    apiEnabled: Boolean(apiUser && apiKey),
+    payoutEnabled: Boolean(payoutApiUser && payoutApiKey),
+    apiUser,
+    apiKey,
+    payoutApiUser: payoutApiUser || undefined,
+    payoutApiKey: payoutApiKey || undefined,
+    baseUrl: env.fapshiBaseUrl,
+    mode: env.PAYMENTS_MODE,
+  };
+}
 
 export function nkwaPayConfig() {
   return {
@@ -18,6 +36,14 @@ export function nkwaPayConfig() {
   };
 }
 
+export function activePaymentGateway(operator?: PaymentOperator): 'sandbox' | 'fapshi' | 'nkwa' | 'unconfigured' {
+  if (operator === 'sandbox') return 'sandbox';
+  if (fapshiConfig().apiEnabled) return 'fapshi';
+  const nkwa = nkwaPayConfig();
+  if (nkwa.apiEnabled || nkwa.depositPaylinkUrl || nkwa.withdrawalPaylinkUrl) return 'nkwa';
+  return 'unconfigured';
+}
+
 export function paymentProvider(name: PaymentOperator): PaymentProvider {
   if (name === 'sandbox') {
     return new SandboxProvider(
@@ -25,6 +51,15 @@ export function paymentProvider(name: PaymentOperator): PaymentProvider {
       env.SANDBOX_PAYMENT_DELAY_MS,
       env.SANDBOX_PAYMENT_SUCCESS_RATE,
     );
+  }
+
+  const fapshi = fapshiConfig();
+  if (fapshi.apiEnabled) {
+    return new FapshiProvider(fapshi.apiUser, fapshi.apiKey, fapshi.baseUrl, {
+      payoutApiUser: fapshi.payoutApiUser,
+      payoutApiKey: fapshi.payoutApiKey,
+      webhookSecret: env.FAPSHI_WEBHOOK_SECRET?.trim(),
+    });
   }
 
   const cfg = nkwaPayConfig();

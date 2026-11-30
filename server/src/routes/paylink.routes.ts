@@ -2,7 +2,7 @@ import { Request, Router } from 'express';
 import { env } from '../config/env';
 import { adminClient } from '../config/supabase';
 import { validate } from '../middleware/validate';
-import { nkwaPayConfig, paymentProvider } from '../services/payment-provider';
+import { fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
 import {
   buildExternalPaylinkUrl,
   PaymentOperator,
@@ -33,6 +33,10 @@ export function buildHostedPaylinkUrl(req: Request, requestId: string): string {
 }
 
 export function resolvePaylinkUrl(req: Request, row: any): string {
+  const savedPaylink = row?.metadata?.paylink_url;
+  if (typeof savedPaylink === 'string' && savedPaylink.trim()) {
+    return savedPaylink.trim();
+  }
   const cfg = nkwaPayConfig();
   if (row.provider !== 'sandbox') {
     const ext = row.direction === 'deposit' ? cfg.depositPaylinkUrl : cfg.withdrawalPaylinkUrl;
@@ -52,7 +56,7 @@ export async function syncPaymentRequest(row: any): Promise<any> {
     return row;
   }
   const provider = paymentProvider(row.provider as PaymentOperator);
-  const remoteStatus = await provider.getStatus(String(row.provider_reference));
+  const remoteStatus = await provider.getStatus(String(row.provider_reference), row.direction);
   if (remoteStatus === 'succeeded' || remoteStatus === 'failed') {
     return settlePayment(row, remoteStatus);
   }
@@ -62,17 +66,26 @@ export async function syncPaymentRequest(row: any): Promise<any> {
 function renderPaylinkHtml(req: Request, row: any): string {
   const isPending = row.status === 'pending' || row.status === 'processing';
   const cfg = nkwaPayConfig();
+  const isFapshi =
+    row?.metadata?.gateway === 'fapshi' ||
+    (row?.metadata?.gateway !== 'nkwa' && fapshiConfig().apiEnabled);
+  const gatewayName = isFapshi ? 'Fapshi' : 'Nkwa Pay';
+  const savedPaylink = typeof row?.metadata?.paylink_url === 'string' && row.metadata.paylink_url.trim()
+    ? row.metadata.paylink_url.trim()
+    : null;
   const extUrl =
     row.provider !== 'sandbox'
       ? (row.direction === 'deposit' ? cfg.depositPaylinkUrl : cfg.withdrawalPaylinkUrl)
       : undefined;
-  const externalCheckoutUrl = extUrl
-    ? buildExternalPaylinkUrl(
-        extUrl,
-        { amount: Number(row.amount), phone: String(row.phone ?? ''), direction: row.direction },
-        String(row.provider_reference ?? row.id),
-      )
-    : null;
+  const externalCheckoutUrl =
+    savedPaylink ??
+    (extUrl
+      ? buildExternalPaylinkUrl(
+          extUrl,
+          { amount: Number(row.amount), phone: String(row.phone ?? ''), direction: row.direction },
+          String(row.provider_reference ?? row.id),
+        )
+      : null);
   const selfUrl = buildHostedPaylinkUrl(req, String(row.id));
   const statusLabel =
     row.status === 'succeeded'
@@ -93,7 +106,7 @@ function renderPaylinkHtml(req: Request, row: any): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   ${isPending ? '<meta http-equiv="refresh" content="6" />' : ''}
-  <title>MY LIFE OS · Nkwa Paylink</title>
+  <title>MY LIFE OS · ${escapeHtml(gatewayName)}</title>
   <style>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0B1224; color: #F8FAFC; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 20px; }
     .card { width: 100%; max-width: 440px; background: #14213D; border: 1px solid rgba(201,162,75,0.35); border-radius: 20px; padding: 24px; box-sizing: border-box; }
@@ -112,7 +125,7 @@ function renderPaylinkHtml(req: Request, row: any): string {
 </head>
 <body>
   <main class="card">
-    <p class="eyebrow">MY LIFE OS · NKWA PAY</p>
+    <p class="eyebrow">MY LIFE OS · ${escapeHtml(gatewayName.toUpperCase())}</p>
     <h1>${escapeHtml(directionLabel)}</h1>
     <div class="amount">${escapeHtml(amountText)}</div>
     <span class="pill">${escapeHtml(statusLabel)}</span>
@@ -122,13 +135,13 @@ function renderPaylinkHtml(req: Request, row: any): string {
     <p class="note">${
       isPending
         ? row.direction === 'deposit'
-          ? 'Confirm the Mobile Money prompt on your phone (or complete payment via Nkwa Pay). This page refreshes automatically every 6 seconds.'
-          : 'Your Nkwa Pay withdrawal is being processed. This page refreshes automatically every 6 seconds.'
+          ? `Confirm the Mobile Money prompt on your phone (or complete payment via ${escapeHtml(gatewayName)}). This page refreshes automatically every 6 seconds.`
+          : `Your ${escapeHtml(gatewayName)} withdrawal is being processed. This page refreshes automatically every 6 seconds.`
         : row.status === 'succeeded'
           ? 'Payment confirmed and recorded in your MY LIFE OS wallet.'
           : 'This payment did not complete. You can return to the app and try again.'
     }</p>
-    ${externalCheckoutUrl && isPending ? `<a class="btn btn-primary" href="${escapeHtml(externalCheckoutUrl)}">Continue to Nkwa Pay</a>` : ''}
+    ${externalCheckoutUrl && isPending ? `<a class="btn btn-primary" href="${escapeHtml(externalCheckoutUrl)}">Continue to ${escapeHtml(gatewayName)}</a>` : ''}
     <a class="btn ${externalCheckoutUrl && isPending ? 'btn-secondary' : 'btn-primary'}" href="mylifeos:///wallet">Return to MY LIFE OS</a>
     <a class="btn btn-secondary" href="${escapeHtml(selfUrl)}">Refresh status</a>
   </main>
