@@ -164,7 +164,7 @@ export class FapshiProvider implements PaymentProvider {
     this.payoutApiUser = options?.payoutApiUser;
     this.payoutApiKey = options?.payoutApiKey;
     this.webhookSecret = options?.webhookSecret ?? '';
-    this.flow = options?.flow ?? 'direct';
+    this.flow = options?.flow ?? 'paylink';
     this.fetcher = options?.fetcher ?? fetch;
   }
 

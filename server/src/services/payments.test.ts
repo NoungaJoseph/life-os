@@ -153,6 +153,7 @@ test('FapshiProvider triggers direct USSD pay by default and supports paylink fl
   const directProvider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
     payoutApiUser: 'pay-user',
     payoutApiKey: 'pay-key',
+    flow: 'direct',
     fetcher: mockFetch,
   });
 
@@ -180,7 +181,6 @@ test('FapshiProvider triggers direct USSD pay by default and supports paylink fl
   });
 
   const paylinkProvider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
-    flow: 'paylink',
     fetcher: mockFetch,
   });
 
