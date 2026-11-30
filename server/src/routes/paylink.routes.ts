@@ -2,7 +2,7 @@ import { Request, Router } from 'express';
 import { env } from '../config/env';
 import { adminClient } from '../config/supabase';
 import { validate } from '../middleware/validate';
-import { fapshiConfig, nkwaPayConfig, paymentProvider } from '../services/payment-provider';
+import { nkwaPayConfig, paymentProvider } from '../services/payment-provider';
 import {
   buildExternalPaylinkUrl,
   PaymentOperator,
@@ -32,7 +32,10 @@ export function buildHostedPaylinkUrl(req: Request, requestId: string): string {
   return `${origin}/paylinks/${encodeURIComponent(requestId)}?token=${encodeURIComponent(token)}`;
 }
 
-export function resolvePaylinkUrl(req: Request, row: any): string {
+export function resolvePaylinkUrl(req: Request, row: any): string | undefined {
+  if (row?.metadata?.flow === 'direct') {
+    return undefined;
+  }
   const savedPaylink = row?.metadata?.paylink_url;
   if (typeof savedPaylink === 'string' && savedPaylink.trim()) {
     return savedPaylink.trim();
@@ -66,10 +69,7 @@ export async function syncPaymentRequest(row: any): Promise<any> {
 function renderPaylinkHtml(req: Request, row: any): string {
   const isPending = row.status === 'pending' || row.status === 'processing';
   const cfg = nkwaPayConfig();
-  const isFapshi =
-    row?.metadata?.gateway === 'fapshi' ||
-    (row?.metadata?.gateway !== 'nkwa' && fapshiConfig().apiEnabled);
-  const gatewayName = isFapshi ? 'Fapshi' : 'Nkwa Pay';
+  const gatewayName = 'Mobile Money';
   const savedPaylink = typeof row?.metadata?.paylink_url === 'string' && row.metadata.paylink_url.trim()
     ? row.metadata.paylink_url.trim()
     : null;

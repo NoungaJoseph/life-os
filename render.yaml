@@ -42,6 +42,8 @@ services:
         sync: false
       - key: FAPSHI_PAYOUT_API_KEY
         sync: false
+      - key: FAPSHI_PAYMENT_FLOW
+        value: direct
       - key: MTN_MOMO_API_KEY
         sync: false
       - key: ORANGE_MONEY_API_KEY

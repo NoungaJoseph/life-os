@@ -30,6 +30,7 @@ const schema = z.object({
   FAPSHI_PAYOUT_API_KEY: z.string().optional(),
   FAPSHI_BASE_URL: z.string().url().optional().or(z.literal('')),
   FAPSHI_WEBHOOK_SECRET: z.string().optional(),
+  FAPSHI_PAYMENT_FLOW: z.enum(['direct', 'paylink']).default('direct'),
   DEPOSIT_FEE_PERCENT: z.coerce.number().min(0).max(20).default(3.5),
   WITHDRAWAL_FEE_PERCENT: z.coerce.number().min(0).max(20).default(0),
   PUBLIC_API_URL: z.string().url().optional().or(z.literal('')),

@@ -133,11 +133,14 @@ test('normalizeCameroonLocalPhone and mapFapshiStatus handle Fapshi formats accu
   assert.equal(mapFapshiStatus('EXPIRED'), 'failed');
 });
 
-test('FapshiProvider initiates paylink, executes payouts with payout creds, and checks status', async () => {
+test('FapshiProvider triggers direct USSD pay by default and supports paylink flow, payouts, and status', async () => {
   const calls: { url: string; method?: string; headers?: any; body?: string }[] = [];
   const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), method: init?.method, headers: init?.headers, body: init?.body as string });
     const u = String(url);
+    if (u.endsWith('/direct-pay')) {
+      return new Response(JSON.stringify({ transId: 'fap_dir_1', status: 'CREATED' }), { status: 200 });
+    }
     if (u.endsWith('/initiate-pay')) {
       return new Response(JSON.stringify({ transId: 'fap_dep_1', link: 'https://checkout.fapshi.com/pay/fap_dep_1' }), { status: 200 });
     }
@@ -147,13 +150,41 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
     return new Response(JSON.stringify({ transId: 'fap_dep_1', status: 'SUCCESSFUL' }), { status: 200 });
   }) as typeof fetch;
 
-  const provider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
+  const directProvider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
     payoutApiUser: 'pay-user',
     payoutApiKey: 'pay-key',
     fetcher: mockFetch,
   });
 
-  const dep = await provider.requestDeposit({
+  const dir = await directProvider.requestDeposit({
+    requestId: '11111111-1111-1111-1111-111111111111',
+    userId: 'user-42',
+    amount: 5175,
+    currency: 'XAF',
+    phone: '+237670000000',
+    direction: 'deposit',
+  });
+  assert.equal(dir.reference, 'fap_dir_1');
+  assert.equal(dir.status, 'pending');
+  assert.equal(dir.paylinkUrl, undefined);
+  assert.equal(calls[0].url, 'https://sandbox.fapshi.com/direct-pay');
+  assert.equal(calls[0].headers.apiuser, 'col-user');
+  assert.equal(calls[0].headers.apikey, 'col-key');
+  assert.deepEqual(JSON.parse(calls[0].body!), {
+    amount: 5175,
+    phone: '670000000',
+    medium: 'mobile money',
+    externalId: '11111111-1111-1111-1111-111111111111',
+    userId: 'user-42',
+    message: 'MY LIFE OS Deposit 11111111',
+  });
+
+  const paylinkProvider = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com/', {
+    flow: 'paylink',
+    fetcher: mockFetch,
+  });
+
+  const dep = await paylinkProvider.requestDeposit({
     requestId: '11111111-1111-1111-1111-111111111111',
     userId: 'user-42',
     amount: 5000,
@@ -165,23 +196,14 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
   assert.equal(dep.reference, 'fap_dep_1');
   assert.equal(dep.status, 'pending');
   assert.equal(dep.paylinkUrl, 'https://checkout.fapshi.com/pay/fap_dep_1');
-  assert.equal(calls[0].url, 'https://sandbox.fapshi.com/initiate-pay');
-  assert.equal(calls[0].headers.apiuser, 'col-user');
-  assert.equal(calls[0].headers.apikey, 'col-key');
-  assert.deepEqual(JSON.parse(calls[0].body!), {
-    amount: 5000,
-    externalId: '11111111-1111-1111-1111-111111111111',
-    userId: 'user-42',
-    redirectUrl: 'https://lifeos-backend-gs37.onrender.com/paylinks/111?token=abc',
-    message: 'MY LIFE OS Deposit 11111111',
-  });
+  assert.equal(calls[1].url, 'https://sandbox.fapshi.com/initiate-pay');
 
   await assert.rejects(
-    () => provider.requestDeposit({ requestId: 'r-small', amount: 50, currency: 'XAF', phone: '670000000', direction: 'deposit' }),
-    /Minimum Fapshi deposit amount is 100 XAF/,
+    () => directProvider.requestDeposit({ requestId: 'r-small', amount: 50, currency: 'XAF', phone: '670000000', direction: 'deposit' }),
+    /Minimum deposit amount is 100 XAF/,
   );
 
-  const wd = await provider.requestWithdrawal({
+  const wd = await directProvider.requestWithdrawal({
     requestId: '22222222-2222-2222-2222-222222222222',
     amount: 2500,
     currency: 'XAF',
@@ -190,10 +212,10 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
   });
   assert.equal(wd.reference, 'fap_wd_1');
   assert.equal(wd.status, 'processing');
-  assert.equal(calls[1].url, 'https://sandbox.fapshi.com/payout');
-  assert.equal(calls[1].headers.apiuser, 'pay-user');
-  assert.equal(calls[1].headers.apikey, 'pay-key');
-  assert.deepEqual(JSON.parse(calls[1].body!), {
+  assert.equal(calls[2].url, 'https://sandbox.fapshi.com/payout');
+  assert.equal(calls[2].headers.apiuser, 'pay-user');
+  assert.equal(calls[2].headers.apikey, 'pay-key');
+  assert.deepEqual(JSON.parse(calls[2].body!), {
     amount: 2500,
     phone: '690000000',
     medium: 'orange money',
@@ -201,10 +223,10 @@ test('FapshiProvider initiates paylink, executes payouts with payout creds, and 
     message: 'MY LIFE OS Withdrawal 22222222',
   });
 
-  assert.equal(await provider.getStatus('fap_dep_1', 'deposit'), 'succeeded');
-  assert.equal(calls[2].headers.apiuser, 'col-user');
-  assert.equal(await provider.getStatus('fap_wd_1', 'withdrawal'), 'succeeded');
-  assert.equal(calls[3].headers.apiuser, 'pay-user');
+  assert.equal(await directProvider.getStatus('fap_dep_1', 'deposit'), 'succeeded');
+  assert.equal(calls[3].headers.apiuser, 'col-user');
+  assert.equal(await directProvider.getStatus('fap_wd_1', 'withdrawal'), 'succeeded');
+  assert.equal(calls[4].headers.apiuser, 'pay-user');
 
   const collectOnly = new FapshiProvider('col-user', 'col-key', 'https://sandbox.fapshi.com', { fetcher: mockFetch });
   await assert.rejects(

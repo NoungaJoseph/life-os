@@ -146,6 +146,7 @@ export class FapshiProvider implements PaymentProvider {
   private readonly payoutApiUser?: string;
   private readonly payoutApiKey?: string;
   private readonly webhookSecret: string;
+  private readonly flow: 'direct' | 'paylink';
 
   constructor(
     private readonly apiUser: string,
@@ -155,6 +156,7 @@ export class FapshiProvider implements PaymentProvider {
       payoutApiUser?: string;
       payoutApiKey?: string;
       webhookSecret?: string;
+      flow?: 'direct' | 'paylink';
       fetcher?: typeof fetch;
     },
   ) {
@@ -162,6 +164,7 @@ export class FapshiProvider implements PaymentProvider {
     this.payoutApiUser = options?.payoutApiUser;
     this.payoutApiKey = options?.payoutApiKey;
     this.webhookSecret = options?.webhookSecret ?? '';
+    this.flow = options?.flow ?? 'direct';
     this.fetcher = options?.fetcher ?? fetch;
   }
 
@@ -187,8 +190,47 @@ export class FapshiProvider implements PaymentProvider {
   async requestDeposit(input: PaymentRequestInput): Promise<ProviderResult> {
     this.assertKeyMatchesEnvironment(this.apiKey, 'Collection');
     if (input.amount < 100) {
-      throw new Error('Minimum Fapshi deposit amount is 100 XAF');
+      throw new Error('Minimum deposit amount is 100 XAF');
     }
+
+    if (this.flow === 'direct') {
+      const localPhone = normalizeCameroonLocalPhone(input.phone);
+      const detected = detectCameroonOperator(localPhone);
+      const medium = detected === 'mtn' ? 'mobile money' : detected === 'orange' ? 'orange money' : undefined;
+
+      const res = await this.fetcher(`${this.baseUrl}/direct-pay`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apiuser: this.apiUser,
+          apikey: this.apiKey,
+        },
+        body: JSON.stringify({
+          amount: input.amount,
+          phone: localPhone,
+          ...(medium ? { medium } : {}),
+          externalId: input.requestId,
+          ...(input.userId ? { userId: input.userId } : {}),
+          message: `MY LIFE OS Deposit ${input.requestId.slice(0, 8)}`,
+        }),
+      });
+
+      const json = await this.parseJsonResponse(res);
+      if (!res.ok) {
+        throw new Error(json?.message ?? json?.error ?? `Mobile Money direct-pay failed (${res.status})`);
+      }
+
+      const transId = json?.transId;
+      if (typeof transId !== 'string' || !transId) {
+        throw new Error('Payment provider response missing transaction reference');
+      }
+
+      return {
+        reference: transId,
+        status: json?.status ? mapFapshiStatus(json.status) : 'processing',
+      };
+    }
+
     const res = await this.fetcher(`${this.baseUrl}/initiate-pay`, {
       method: 'POST',
       headers: {

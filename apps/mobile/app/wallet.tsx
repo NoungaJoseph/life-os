@@ -26,11 +26,7 @@ type Wallet = { id: string; balance: number; currency: string; daily_limit: numb
 type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string };
 type PaylinkConfig = {
   gateway?: 'sandbox' | 'fapshi' | 'nkwa' | 'unconfigured';
-  fapshi_enabled?: boolean;
-  fapshi_payout_enabled?: boolean;
-  nkwa_api_enabled: boolean;
-  deposit_paylink_configured: boolean;
-  withdrawal_paylink_configured: boolean;
+  payment_flow?: 'direct' | 'paylink';
   deposit_fee_percent?: number;
   withdrawal_fee_percent?: number;
   mode: 'sandbox' | 'live';
@@ -45,6 +41,7 @@ type PaymentReq = {
   status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'cancelled';
   provider_reference?: string | null;
   paylink_url?: string;
+  metadata?: { gross_amount?: number; fee_amount?: number; net_amount?: number; flow?: string };
   created_at: string;
 };
 
@@ -63,7 +60,7 @@ export default function WalletScreen() {
   const [provider, setProvider] = useState<'mtn' | 'orange'>('mtn');
   const [filter, setFilter] = useState('all');
   const [message, setMessage] = useState<string | null>(null);
-  const [activePaylink, setActivePaylink] = useState<PaymentReq | null>(null);
+  const [activePayment, setActivePayment] = useState<PaymentReq | null>(null);
 
   useEffect(() => { void AsyncStorage.getItem(HIDE_KEY).then((v) => setHidden(v === '1')); }, []);
 
@@ -109,14 +106,16 @@ export default function WalletScreen() {
     onSuccess: (res) => {
       setAmount('');
       setMode(null);
-      if (res.paylink_url && res.status !== 'succeeded') {
-        setActivePaylink(res);
-        setMessage(null);
-        openUrl(res.paylink_url);
-      } else {
-        setActivePaylink(null);
+      if (res.status === 'succeeded') {
+        setActivePayment(null);
         setMessage(t('wallet.success'));
-        if (res.status === 'succeeded') success();
+        success();
+      } else {
+        setActivePayment(res);
+        setMessage(null);
+        if (res.paylink_url) {
+          openUrl(res.paylink_url);
+        }
       }
       void refreshWallet();
     },
@@ -126,8 +125,8 @@ export default function WalletScreen() {
   const syncPayment = useMutation({
     mutationFn: (id: string) => api<PaymentReq>(`/wallet/payments/${id}/sync`, { method: 'POST' }),
     onSuccess: (res) => {
-      if (activePaylink?.id === res.id) {
-        setActivePaylink(res.status === 'succeeded' || res.status === 'failed' ? null : res);
+      if (activePayment?.id === res.id) {
+        setActivePayment(res.status === 'succeeded' || res.status === 'failed' ? null : res);
       }
       if (res.status === 'succeeded' || res.status === 'failed') {
         if (res.status === 'succeeded') success();
@@ -140,13 +139,45 @@ export default function WalletScreen() {
     onError: (e) => setMessage(errorMessage(e, t)),
   });
 
+  useEffect(() => {
+    if (!activePayment || (activePayment.status !== 'pending' && activePayment.status !== 'processing')) {
+      return;
+    }
+    let cancelled = false;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      if (cancelled) return;
+      attempts += 1;
+      if (attempts > 30) {
+        clearInterval(timer);
+        return;
+      }
+      void api<PaymentReq>(`/wallet/payments/${activePayment.id}/sync`, { method: 'POST' })
+        .then((res) => {
+          if (cancelled) return;
+          if (res.status === 'succeeded' || res.status === 'failed') {
+            clearInterval(timer);
+            setActivePayment(null);
+            if (res.status === 'succeeded') success();
+            setMessage(t('wallet.statusUpdated', { status: t(`wallet.status.${res.status}`) }));
+            void qc.invalidateQueries({ queryKey: ['wallet'] });
+            void qc.invalidateQueries({ queryKey: ['wallet', 'payments'] });
+          }
+        })
+        .catch(() => { /* retry silently on next interval */ });
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [activePayment, qc, t]);
+
   const toggleHidden = () => {
     const next = !hidden;
     setHidden(next);
     void AsyncStorage.setItem(HIDE_KEY, next ? '1' : '0');
   };
 
-  const gatewayLabel = paylinkConfig.data?.gateway === 'nkwa' ? 'Nkwa Pay' : 'Fapshi';
   const parsedAmount = parseMoneyInput(amount);
   const validAmount = Number.isSafeInteger(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
   const activeFeePercent = mode === 'deposit'
@@ -163,8 +194,8 @@ export default function WalletScreen() {
   };
 
   const detected = detectCameroonProvider(phone);
-  const pendingPaylinks = (payments.data ?? []).filter(
-    (p) => (p.status === 'pending' || p.status === 'processing') && Boolean(p.paylink_url) && p.id !== activePaylink?.id,
+  const pendingPayments = (payments.data ?? []).filter(
+    (p) => (p.status === 'pending' || p.status === 'processing') && p.id !== activePayment?.id,
   );
 
   if (wallet.isLoading) return <Loading />;
@@ -248,13 +279,10 @@ export default function WalletScreen() {
               </View>
             </View>
           )}
-          <Text size="xs" muted>{t('wallet.paylinkNote', { gateway: gatewayLabel })}</Text>
+          <Text size="xs" muted>{t('wallet.ussdNote')}</Text>
           <Button
-            title={t(
-              mode === 'deposit' ? 'wallet.submitDepositPaylink' : 'wallet.submitWithdrawalPaylink',
-              { gateway: gatewayLabel },
-            )}
-            icon="open-outline"
+            title={t(mode === 'deposit' ? 'wallet.submitDeposit' : 'wallet.submitWithdrawal')}
+            icon={mode === 'deposit' ? 'phone-portrait-outline' : 'arrow-up-circle-outline'}
             loading={action.isPending}
             onPress={() => action.mutate()}
           />
@@ -262,65 +290,90 @@ export default function WalletScreen() {
         </Card>
       )}
 
-      {activePaylink && activePaylink.paylink_url && (
+      {activePayment && (
         <Card className="gap-3">
           <View className="flex-row items-center justify-between gap-2">
-            <Text weight="700">{t('wallet.paylinkReady', { gateway: gatewayLabel })}</Text>
+            <Text weight="700">{t(activePayment.paylink_url ? 'wallet.paylinkReady' : 'wallet.ussdReady')}</Text>
             <Pill
-              label={t(`wallet.status.${activePaylink.status}`)}
-              tone={activePaylink.status === 'succeeded' ? 'success' : activePaylink.status === 'failed' ? 'error' : 'warning'}
+              label={t(`wallet.status.${activePayment.status}`)}
+              tone={activePayment.status === 'succeeded' ? 'success' : activePayment.status === 'failed' ? 'error' : 'warning'}
             />
           </View>
-          <Text size="sm" muted>
-            {t('wallet.paylinkBody', { gateway: gatewayLabel, amount: formatNumber(activePaylink.amount), currency: currencyLabel(activePaylink.currency) })}
-          </Text>
-          <Button title={t('wallet.openPaylink')} icon="open-outline" onPress={() => openUrl(activePaylink.paylink_url)} />
-          <Row>
-            <View className="flex-1">
-              <Button
-                title={t('wallet.sharePaylink')}
-                variant="ghost"
-                icon="share-outline"
-                onPress={() => void Share.share({
-                  message: t('wallet.sharePaylinkMessage', {
-                    gateway: gatewayLabel,
-                    amount: formatNumber(activePaylink.amount),
-                    currency: currencyLabel(activePaylink.currency),
-                    url: activePaylink.paylink_url,
-                  }),
+          {activePayment.paylink_url ? (
+            <>
+              <Text size="sm" muted>
+                {t('wallet.paylinkBody', {
+                  amount: formatNumber(activePayment.metadata?.gross_amount ?? activePayment.amount),
+                  currency: currencyLabel(activePayment.currency),
                 })}
-              />
-            </View>
-            <View className="flex-1">
+              </Text>
+              <Button title={t('wallet.openPaylink')} icon="open-outline" onPress={() => openUrl(activePayment.paylink_url)} />
+              <Row>
+                <View className="flex-1">
+                  <Button
+                    title={t('wallet.sharePaylink')}
+                    variant="ghost"
+                    icon="share-outline"
+                    onPress={() => void Share.share({
+                      message: t('wallet.sharePaylinkMessage', {
+                        amount: formatNumber(activePayment.metadata?.gross_amount ?? activePayment.amount),
+                        currency: currencyLabel(activePayment.currency),
+                        url: activePayment.paylink_url,
+                      }),
+                    })}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Button
+                    title={t('wallet.checkStatus')}
+                    variant="dark"
+                    loading={syncPayment.isPending && syncPayment.variables === activePayment.id}
+                    onPress={() => syncPayment.mutate(activePayment.id)}
+                  />
+                </View>
+              </Row>
+            </>
+          ) : (
+            <>
+              <Text size="sm" muted>
+                {t('wallet.ussdBody', {
+                  amount: formatNumber(activePayment.metadata?.gross_amount ?? activePayment.amount),
+                  currency: currencyLabel(activePayment.currency),
+                  phone: activePayment.phone,
+                })}
+              </Text>
+              <Text size="xs" muted>{t('wallet.ussdAutoHint')}</Text>
               <Button
                 title={t('wallet.checkStatus')}
                 variant="dark"
-                loading={syncPayment.isPending && syncPayment.variables === activePaylink.id}
-                onPress={() => syncPayment.mutate(activePaylink.id)}
+                loading={syncPayment.isPending && syncPayment.variables === activePayment.id}
+                onPress={() => syncPayment.mutate(activePayment.id)}
               />
-            </View>
-          </Row>
+            </>
+          )}
         </Card>
       )}
 
       <ErrorText message={message} />
 
-      {pendingPaylinks.length > 0 && (
+      {pendingPayments.length > 0 && (
         <>
           <SectionHeader title={t('wallet.pendingPaylinks')} />
-          {pendingPaylinks.map((item) => (
+          {pendingPayments.map((item) => (
             <Card key={item.id} className="gap-3">
               <View className="flex-row items-center justify-between">
                 <View>
                   <Text weight="600">{t(`wallet.kind.${item.direction}`)}</Text>
-                  <Text size="xs" muted>{formatNumber(item.amount)} {currencyLabel(item.currency)}</Text>
+                  <Text size="xs" muted>{formatNumber(item.metadata?.gross_amount ?? item.amount)} {currencyLabel(item.currency)}</Text>
                 </View>
                 <Pill label={t(`wallet.status.${item.status}`)} tone="warning" />
               </View>
               <Row>
-                <View className="flex-1">
-                  <Button title={t('wallet.openPaylink')} variant="ghost" icon="open-outline" onPress={() => openUrl(item.paylink_url)} />
-                </View>
+                {item.paylink_url ? (
+                  <View className="flex-1">
+                    <Button title={t('wallet.openPaylink')} variant="ghost" icon="open-outline" onPress={() => openUrl(item.paylink_url)} />
+                  </View>
+                ) : null}
                 <View className="flex-1">
                   <Button
                     title={t('wallet.checkStatus')}

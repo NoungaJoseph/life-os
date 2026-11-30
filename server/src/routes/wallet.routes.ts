@@ -52,6 +52,7 @@ walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {
     withdrawal_paylink_configured: Boolean(fapshi.payoutEnabled || nkwa.withdrawalPaylinkUrl),
     deposit_fee_percent: env.DEPOSIT_FEE_PERCENT,
     withdrawal_fee_percent: env.WITHDRAWAL_FEE_PERCENT,
+    payment_flow: fapshi.flow,
     mode: fapshi.mode,
   });
 }));
@@ -94,12 +95,16 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
   } catch (e) {
     throw badRequest((e as Error).message);
   }
+  const gateway = activePaymentGateway(body.provider);
+  const flow = gateway === 'fapshi' ? fapshiConfig().flow : 'paylink';
   const initialMetadata = {
     wallet_amount: fee.walletAmount,
     fee_percent: fee.feePercent,
     fee_amount: fee.feeAmount,
     gross_amount: fee.grossAmount,
     net_amount: fee.netAmount,
+    gateway,
+    flow,
   };
   const { wallet, own }=await walletContext(userId,body.provider);
   const inserted=await adminClient.from('payment_requests').insert({user_id:userId,wallet_id:wallet.id,idempotency_key:idempotencyKey,provider:body.provider,direction,amount:body.amount,currency:'XAF',phone:body.phone,metadata:initialMetadata}).select().single(); if(inserted.error) throw new AppError(500,'PAYMENT_ERROR',inserted.error.message);
@@ -141,11 +146,11 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
     if (direction === 'withdrawal') await settlePayment(inserted.data, 'failed');
     throw new AppError(503, 'PROVIDER_UNAVAILABLE', (e as Error).message);
   }
-  const gateway = activePaymentGateway(body.provider);
   const nextMetadata = {
     ...initialMetadata,
     ...(inserted.data.metadata && typeof inserted.data.metadata === 'object' ? inserted.data.metadata : {}),
     gateway,
+    flow,
     ...(result.paylinkUrl ? { paylink_url: result.paylinkUrl } : {}),
   };
   await adminClient
@@ -157,7 +162,8 @@ async function startPayment(req: any, direction: 'deposit'|'withdrawal') {
     result.status === 'succeeded' || result.status === 'failed'
       ? await settlePayment({ ...inserted.data, provider_reference: result.reference, status: 'processing', metadata: nextMetadata }, result.status)
       : baseRow;
-  return { ...finalRow, paylink_url: result.paylinkUrl ?? resolvePaylinkUrl(req, finalRow) };
+  const paylinkUrl = result.paylinkUrl ?? resolvePaylinkUrl(req, finalRow);
+  return { ...finalRow, ...(paylinkUrl ? { paylink_url: paylinkUrl } : {}) };
 }
 walletRouter.post('/wallet/deposits', validate(paymentRequestSchema), asyncHandler(async(req,res)=>created(res,await startPayment(req,'deposit'))));
 walletRouter.post('/wallet/withdrawals', validate(paymentRequestSchema), asyncHandler(async(req,res)=>created(res,await startPayment(req,'withdrawal'))));

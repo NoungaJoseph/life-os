@@ -23,6 +23,7 @@ export function fapshiConfig() {
     payoutApiUser: payoutApiUser || undefined,
     payoutApiKey: payoutApiKey || undefined,
     baseUrl: env.fapshiBaseUrl,
+    flow: env.FAPSHI_PAYMENT_FLOW,
     mode: env.PAYMENTS_MODE,
   };
 }
@@ -59,6 +60,7 @@ export function paymentProvider(name: PaymentOperator): PaymentProvider {
       payoutApiUser: fapshi.payoutApiUser,
       payoutApiKey: fapshi.payoutApiKey,
       webhookSecret: env.FAPSHI_WEBHOOK_SECRET?.trim(),
+      flow: fapshi.flow,
     });
   }
 
