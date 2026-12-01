@@ -27,11 +27,42 @@ function legalLayout(title: string, subtitle: string, bodyHtml: string): string 
     <p class="sub">${subtitle}</p>
     ${bodyHtml}
     <footer>
-      <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Use</a>
+      <a href="/">Overview</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Use</a>
     </footer>
   </main>
 </body>
 </html>`;
+}
+
+export function renderHomeHtml(): string {
+  return legalLayout(
+    'Personal Life Planning & Goal Savings',
+    'Android & iOS mobile application (Cameroon · XAF) helping individuals organize daily routines, build lasting habits, and lock savings toward real-life goals.',
+    `
+    <h2>1. What MY LIFE OS Does</h2>
+    <ul>
+      <li><strong>Daily planning &amp; check-ins:</strong> Morning priorities, meal planning, calendar event reminders (1 week, 2 days, 1 day before), and 10:00 PM evening rundowns to review today and prepare tomorrow.</li>
+      <li><strong>Goals &amp; habits accountability:</strong> Structured annual/monthly/weekly goals, habit streaks, and personal transformation check-ins (including daily quit-habit tracking with streak milestones).</li>
+      <li><strong>Budgeting &amp; reports:</strong> Income, expense, and debt tracking with bilingual (English / French) monthly PDF progress reports.</li>
+    </ul>
+
+    <h2>2. How Wallet Deposits, Goal-Locked Savings &amp; Withdrawals Work</h2>
+    <ul>
+      <li><strong>Mobile Money deposits (MTN Mobile Money &amp; Orange Money):</strong> Users top up their personal MY LIFE OS wallet in XAF via MTN Mobile Money or Orange Money. A transparent 3.5% processing fee is added upfront at checkout so 100% of the user&rsquo;s chosen savings amount is credited to their wallet.</li>
+      <li><strong>Personal, Goal Vault &amp; non-rotating group/family savings:</strong> Users allocate funds from their wallet into specific savings goals, Goal Vault priorities, or non-rotating Group/Family savings challenges. Funds remain locked strictly for the user&rsquo;s own target amount or group end date and unlock automatically to their wallet when reached. <em>MY LIFE OS does not operate rotating payouts (tontines) or peer lending: every user saves only their own funds.</em></li>
+      <li><strong>Free Mobile Money withdrawals (0% fee):</strong> Users can withdraw any available (unlocked) wallet balance directly back to their MTN Mobile Money or Orange Money phone number at 0% withdrawal fee via automated disbursements.</li>
+    </ul>
+
+    <h2>3. Security &amp; Compliance</h2>
+    <ul>
+      <li>Double-entry integer-only XAF wallet ledger with immutable transaction entries, PostgreSQL Row-Level Security (RLS), and server-side webhook status re-verification.</li>
+      <li>4-digit hashed app PIN, active device session controls, full in-app JSON data export, and immediate in-app account deletion.</li>
+    </ul>
+
+    <h2>4. Résumé en français</h2>
+    <p><strong>MY LIFE OS</strong> est une application mobile Android et iOS (Cameroun · FCFA) dédiée à l&rsquo;organisation personnelle, au suivi des objectifs et habitudes, et à l&rsquo;épargne bloquée par objectif. Les utilisateurs alimentent leur portefeuille via <strong>MTN Mobile Money</strong> et <strong>Orange Money</strong> (frais transparents de 3,5&nbsp;% affichés avant validation), épargnent vers leurs propres objectifs personnels, familiaux ou de groupe non rotatifs, et retirent leurs fonds débloqués sans frais (0&nbsp;%) vers leur numéro Mobile Money.</p>
+    `,
+  );
 }
 
 export function renderPrivacyHtml(): string {
@@ -89,6 +120,10 @@ export function renderTermsHtml(): string {
 }
 
 export const legalRouter = Router();
+
+legalRouter.get('/', (_req, res) => {
+  res.status(200).type('html').send(renderHomeHtml());
+});
 
 legalRouter.get('/privacy', (_req, res) => {
   res.status(200).type('html').send(renderPrivacyHtml());
