@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { Button, Card, Chip, FadeIn, Field, Header, Row, Screen, Text } from '../src/components/ui';
 import i18n from '../src/i18n';
 import { api, ApiError } from '../src/lib/api';
+import { ensureAiConsent } from '../src/lib/aiConsent';
 import { spacing } from '../src/theme/tokens';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -28,9 +29,11 @@ export default function Coach() {
     }]),
   });
 
-  const send = (text?: string) => {
+  const send = async (text?: string) => {
     const message = (text ?? input).trim();
     if (ask.isPending) return;
+    const consented = await ensureAiConsent({ title: t('coach.consentTitle'), body: t('coach.consentBody'), accept: t('coach.consentAccept'), cancel: t('common.cancel') });
+    if (!consented) return;
     setMsgs((m) => [...m, { role: 'user', text: message || t('coach.defaultPrompt') }]);
     setInput('');
     ask.mutate(message || undefined);
@@ -62,9 +65,9 @@ export default function Coach() {
         </FadeIn>
       ))}
       {ask.isPending && <Text size="sm" muted>{t('coach.thinking')}</Text>}
-      <Row>{presets.map((p) => <Chip key={p} label={p} selected={false} onPress={() => send(p)} />)}</Row>
+      <Row>{presets.map((p) => <Chip key={p} label={p} selected={false} onPress={() => void send(p)} />)}</Row>
       <Field label={t('coach.inputLabel')} value={input} onChangeText={setInput} multiline placeholder={t('coach.inputPlaceholder')} maxLength={1000} />
-      <Button title={t('coach.send')} icon="send" onPress={() => send()} loading={ask.isPending} />
+      <Button title={t('coach.send')} icon="send" onPress={() => void send()} loading={ask.isPending} />
       <Text size="xs" muted style={{ textAlign: 'center' }}>{t('coach.disclaimer')}</Text>
     </Screen>
   );

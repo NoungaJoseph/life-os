@@ -4,6 +4,7 @@
     "slug": "my-life-os",
     "scheme": "mylifeos",
     "version": "1.0.0",
+    "description": "A private life-planning system for goals, habits, routines, wellbeing and personal finances.",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -28,7 +29,9 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-secure-store",
+      "expo-status-bar"
     ],
     "ios": {
       "supportsTablet": true,

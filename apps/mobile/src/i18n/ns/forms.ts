@@ -92,7 +92,7 @@ export const formsEn = {
     intro: 'I read summary numbers from your app, never your journal, and I will not shame you for missed days.',
     presets: ['Plan my day', 'Why am I falling behind?', 'Which habit should I focus on?', 'Give me a pep talk'],
     defaultPrompt: 'Give me a coaching note for today', thinking: 'Thinking…', inputLabel: 'Ask anything about your plans', inputPlaceholder: 'e.g. How do I stay consistent this week?',
-    send: 'Send', disclaimer: 'AI guidance is not medical, legal or financial advice.',
+    send: 'Send', disclaimer: 'AI guidance is not medical, legal or financial advice.', consentTitle: 'Allow AI processing?', consentBody: 'To answer, MY LIFE OS will securely send your request and relevant summaries of your goals, habits and progress to Groq, our third-party AI provider. Do not include highly sensitive information. You can cancel and continue using the app without AI.', journalConsentBody: 'To reflect on this entry, MY LIFE OS will securely send this journal entry to Groq, our third-party AI provider. Only choose Allow if you want this specific type of private content processed by AI.', consentAccept: 'Allow AI',
     notConfigured: 'The AI coach is not switched on yet. Please contact support. Your predictions and insights keep working without it.',
   },
   review: {
@@ -223,7 +223,7 @@ export const formsFr: typeof formsEn = {
     intro: "Je lis des chiffres de synthèse de votre application, jamais votre journal, et je ne vous ferai pas culpabiliser pour les jours manqués.",
     presets: ['Planifier ma journée', 'Pourquoi prends-je du retard ?', 'Sur quelle habitude me concentrer ?', 'Motive-moi un peu'],
     defaultPrompt: "Donne-moi un petit mot de coaching pour aujourd'hui", thinking: 'Réflexion…', inputLabel: 'Posez une question sur vos projets', inputPlaceholder: 'ex. Comment rester régulier cette semaine ?',
-    send: 'Envoyer', disclaimer: "Les conseils de l'IA ne constituent pas un avis médical, juridique ou financier.",
+    send: 'Envoyer', disclaimer: "Les conseils de l'IA ne constituent pas un avis médical, juridique ou financier.", consentTitle: "Autoriser le traitement par l'IA ?", consentBody: "Pour répondre, MY LIFE OS transmettra de manière sécurisée votre demande et les résumés pertinents de vos objectifs, habitudes et progrès à Groq, notre fournisseur d'IA tiers. N'incluez pas d'informations très sensibles. Vous pouvez annuler et continuer sans IA.", journalConsentBody: "Pour analyser cette entrée, MY LIFE OS la transmettra de manière sécurisée à Groq, notre fournisseur d'IA tiers. Choisissez Autoriser uniquement si vous souhaitez que ce contenu privé soit traité par l'IA.", consentAccept: "Autoriser l'IA",
     notConfigured: "Le coach IA n'est pas encore activé. Veuillez contacter l'assistance. Vos prévisions et analyses continuent de fonctionner sans lui.",
   },
   review: {

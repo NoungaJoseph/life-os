@@ -9,6 +9,7 @@ import {
 } from '../../src/components/ui';
 import i18n from '../../src/i18n';
 import { api, ApiError } from '../../src/lib/api';
+import { ensureAiConsent } from '../../src/lib/aiConsent';
 import { shortDate } from '../../src/lib/dates';
 import { useGoalsOverview, useRefreshAll } from '../../src/lib/hooks';
 import { Milestone } from '../../src/lib/types';
@@ -128,7 +129,7 @@ export default function GoalDetail() {
       <SectionHeader title={t('goalDetail.smallerSteps')} />
       {children.length > 0 ? children.map((c) => <GoalRow key={c.id} goal={c} />)
         : <EmptyState icon="git-branch-outline" title={t('goalDetail.noSubGoals')} body={t('goalDetail.noSubGoalsBody')} />}
-      <Button title={t('goalDetail.breakDown')} icon="sparkles" variant="dark" loading={breakdown.isPending} onPress={() => { setError(null); breakdown.mutate(); }} />
+      <Button title={t('goalDetail.breakDown')} icon="sparkles" variant="dark" loading={breakdown.isPending} onPress={() => void ensureAiConsent({ title: t('coach.consentTitle'), body: t('coach.consentBody'), accept: t('coach.consentAccept'), cancel: t('common.cancel') }).then((yes) => { if (yes) { setError(null); breakdown.mutate(); } })} />
       {steps?.map((st, i) => (
         <Card key={`${st.title}-${i}`}>
           <Pill label={t(`domain.goalType.${st.goal_type}`, { defaultValue: st.goal_type })} tone="info" />

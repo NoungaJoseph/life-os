@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button, Card, Chip, EmptyState, ErrorState, ErrorText, Field, Header, Loading, Row, Screen, SectionHeader, Text, success } from '../src/components/ui';
 import i18n from '../src/i18n';
 import { api, ApiError } from '../src/lib/api';
+import { ensureAiConsent } from '../src/lib/aiConsent';
 import { shortDate } from '../src/lib/dates';
 import { useDashboard, useRefreshAll } from '../src/lib/hooks';
 import { JournalEntry } from '../src/lib/types';
@@ -63,7 +64,7 @@ export default function Journal() {
               <View className="rounded-[12px] bg-surface-alt p-4"><Text size="sm">{replies[e.id]}</Text></View>
             ) : null}
             <View className="flex-row gap-[8px]">
-              <View className="flex-1"><Button title={t('journal.reflect')} icon="sparkles-outline" variant="ghost" loading={reflect.isPending && reflect.variables === e.id} onPress={() => reflect.mutate(e.id)} /></View>
+              <View className="flex-1"><Button title={t('journal.reflect')} icon="sparkles-outline" variant="ghost" loading={reflect.isPending && reflect.variables === e.id} onPress={() => void ensureAiConsent({ title: t('coach.consentTitle'), body: t('coach.journalConsentBody'), accept: t('coach.consentAccept'), cancel: t('common.cancel') }).then((yes) => { if (yes) reflect.mutate(e.id); })} /></View>
               <View className="flex-1"><Button title={t('journal.delete')} icon="trash-outline" variant="danger" loading={del.isPending && del.variables === e.id} onPress={() => del.mutate(e.id)} /></View>
             </View>
           </Card>

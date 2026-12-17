@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Platform, Share, Switch, View } from 'react-native';
+import { Alert, Linking, Platform, Share, Switch, View } from 'react-native';
 import { TimeField } from '../src/components/TimeField';
 import { Button, Card, ErrorText, Field, Header, Loading, Screen, SectionHeader, Text, success } from '../src/components/ui';
 import { FirstVisitTip } from '../src/components/Tutorial';
@@ -274,6 +274,11 @@ export default function Settings() {
         </View>
       </Card>
       <SectionHeader title={tr('settingsPage.yourData')} />
+      <Card className="gap-[12px]">
+        <Text size="sm" muted>{tr('settingsPage.legalBody')}</Text>
+        <Button title={tr('settingsPage.privacyPolicy')} variant="ghost" icon="shield-checkmark-outline" onPress={() => void Linking.openURL('https://lifeos-backend-gs37.onrender.com/privacy')} />
+        <Button title={tr('settingsPage.terms')} variant="ghost" icon="document-text-outline" onPress={() => void Linking.openURL('https://lifeos-backend-gs37.onrender.com/terms')} />
+      </Card>
       <Card className="gap-[16px]">
         <Text size="sm" muted>{tr('settingsPage.exportBody')}</Text>
         <Button title={tr('settingsPage.exportBtn')} variant="ghost" loading={exportData.isPending} onPress={() => exportData.mutate()} />

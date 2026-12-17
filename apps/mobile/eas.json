@@ -17,5 +17,10 @@
       "env": { "EXPO_PUBLIC_API_URL": "https://lifeos-backend-gs37.onrender.com" }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {
+      "android": { "track": "internal", "releaseStatus": "draft" },
+      "ios": {}
+    }
+  }
 }
