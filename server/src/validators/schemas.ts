@@ -53,7 +53,7 @@ const goalFields = {
   checkin_value: z.number().positive(),
   checkin_day_of_month: z.number().int().min(1).max(28),
 };
-export const createGoalSchema = z.object({ ...goalFields, current_value: goalFields.current_value.optional() })
+export const createGoalSchema = z.object(goalFields).omit({ current_value: true })
   .partial({ description: true, success_criteria: true, notes: true, priority: true, status: true, parent_goal_id: true, pillar_id: true,
     life_area_id: true, start_date: true, target_date: true, measurement_type: true, target_value: true, unit: true, checkin_frequency: true, checkin_days: true, checkin_value: true, checkin_day_of_month: true })
   .strict()

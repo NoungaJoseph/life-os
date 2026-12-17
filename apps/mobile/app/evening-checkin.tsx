@@ -81,10 +81,6 @@ export default function EveningCheckin() {
   const [completed, setCompleted] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  // Step 1: inline goal values
-  const [goalInputs, setGoalInputs] = useState<Record<string, string>>({});
-  const [savedGoal, setSavedGoal] = useState<Record<string, boolean>>({});
-
   // Step 2: expense form
   const [expAmount, setExpAmount] = useState('');
   const [expCat, setExpCat] = useState<string>('food');
@@ -109,9 +105,8 @@ export default function EveningCheckin() {
 
   const updateGoal = useMutation({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => api(`/goals/${id}`, { method: 'PATCH', body }),
-    onSuccess: (_data, vars) => {
+    onSuccess: () => {
       success();
-      setSavedGoal((s) => ({ ...s, [vars.id]: true }));
       setErr(null);
       void refreshAll();
     },
@@ -269,9 +264,6 @@ export default function EveningCheckin() {
   }
 
   const renderGoalCard = (g: GoalView) => {
-    const val = goalInputs[g.id] ?? '';
-    const canValue = !g.checkin_frequency && g.measurement_type !== 'milestones' && g.child_count === 0;
-    const parsedVal = parseMoneyInput(val);
     return (
       <Card key={g.id} className="gap-3">
         <View className="flex-row items-start justify-between gap-2">
@@ -279,45 +271,10 @@ export default function EveningCheckin() {
             <Text weight="700">{g.title}</Text>
             <Text size="xs" muted>{t(`domain.goalType.${g.goal_type}`, { defaultValue: g.goal_type })} · {t('domain.complete', { pct: Math.round(g.progress * 100) })}</Text>
           </View>
-          {savedGoal[g.id] ? <Pill label={t('eveningCheckin.goalSaved')} tone="success" /> : null}
         </View>
         <ProgressBar value={g.progress} />
-        {canValue && (
-          <View className="gap-2">
-            {g.measurement_type === 'currency' ? (
-              <MoneyField allowDecimal label={t('eveningCheckin.updateValue')} value={val} onChangeText={(v) => setGoalInputs((m) => ({ ...m, [g.id]: v }))} />
-            ) : (
-              <Field label={t('eveningCheckin.updateValue')} keyboardType="numeric" value={val} onChangeText={(v) => setGoalInputs((m) => ({ ...m, [g.id]: v }))} />
-            )}
-            <Row>
-              <View className="flex-1">
-                <Button
-                  title={t('eveningCheckin.saveGoal')}
-                  variant="ghost"
-                  disabled={!val.trim() || Number.isNaN(parsedVal)}
-                  loading={updateGoal.isPending && updateGoal.variables?.id === g.id && updateGoal.variables.body.status !== 'completed'}
-                  onPress={() => updateGoal.mutate({ id: g.id, body: { current_value: parsedVal } })}
-                />
-              </View>
-              <View className="flex-1">
-                <Button
-                  title={t('eveningCheckin.markGoalDone')}
-                  variant="dark"
-                  loading={updateGoal.isPending && updateGoal.variables?.id === g.id && updateGoal.variables.body.status === 'completed'}
-                  onPress={() => updateGoal.mutate({ id: g.id, body: { status: 'completed' } })}
-                />
-              </View>
-            </Row>
-          </View>
-        )}
-        {!canValue && (
-          <Button
-            title={t('eveningCheckin.markGoalDone')}
-            variant="ghost"
-            loading={updateGoal.isPending && updateGoal.variables?.id === g.id}
-            onPress={() => updateGoal.mutate({ id: g.id, body: { status: 'completed' } })}
-          />
-        )}
+        <Button title={t('eveningCheckin.markGoalDone')} variant="ghost" loading={updateGoal.isPending && updateGoal.variables?.id === g.id}
+          onPress={() => updateGoal.mutate({ id: g.id, body: { status: 'completed' } })} />
       </Card>
     );
   };

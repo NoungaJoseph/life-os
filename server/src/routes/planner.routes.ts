@@ -158,11 +158,7 @@ plannerRouter.delete('/habits/:id/completions/:date', validate(habitDayParams, '
 // ---------------- Goal updates, milestones ----------------
 plannerRouter.patch('/goals/:id', validate(uuidParam, 'params'), validate(updateGoalSchema), asyncHandler(async (req, res) => {
   const patch = { ...req.body } as Record<string, unknown>;
-  if (patch.current_value !== undefined) {
-    const { data: existing, error: existingError } = await req.db!.from('goals').select('checkin_frequency').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
-    if (existingError) throw db500(existingError.message);
-    if (existing?.checkin_frequency) throw new AppError(400, 'GUIDED_PROGRESS', 'Progress is calculated from guided check-ins');
-  }
+  if (patch.current_value !== undefined) throw new AppError(400, 'GUIDED_PROGRESS', 'Progress is calculated automatically and cannot be entered manually');
   if (patch.parent_goal_id === req.params.id) throw new AppError(400, 'BAD_REQUEST', 'A goal cannot be its own parent');
   await assertOwned(req.db!, 'goals', patch.parent_goal_id as string | undefined, req.userId!, 'Parent goal');
   if (patch.status === 'completed') patch.completed_at = new Date().toISOString();
