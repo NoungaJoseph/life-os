@@ -79,7 +79,7 @@ export default function Areas() {
         const linked = pillars.filter((p) => a.life_area_pillars?.some((x) => x.pillar_id === p.pillar_id));
         return (
           <FadeIn key={a.id} delay={i * 30}>
-            <Card className={on ? '' : 'opacity-70'}>
+            <Card className={on ? '' : 'opacity-70'} onPress={() => router.push({ pathname: '/area/[id]', params: { id: a.id } })}>
               <View className="flex-row items-center gap-[16px]">
                 <View className="flex-1 gap-[2px]">
                   <Text weight="600">{txt.name}</Text>

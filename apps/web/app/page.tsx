@@ -1,44 +1,65 @@
 'use client';
-import { api } from '../lib/api';
-import { useApi, useRequireSession } from '../lib/hooks';
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { SiteFooter } from './site-footer';
 
-type Dash = {
-  momentum: number | null;
-  summary: { tasks_open?: number; tasks_done_today: number };
-  priorities: { id: string; title: string; due_date: string | null; priority: string }[];
-  habits: { id: string; name: string; stats: { streak: number; completed_today: boolean } }[];
-  insights?: { title: string; body: string }[];
-};
+const modules = [
+  ['◎','Plan with purpose','Connect your life vision to goals, milestones, projects, and the next right task.','teal'],
+  ['↗','Build momentum','Track habits, daily priorities, streaks, and reviews without turning life into a spreadsheet.','gold'],
+  ['◒','Know your money','See income, spending, budgets, savings, debts, and goal funds in one clear picture.','blue'],
+  ['◇','Protect your focus','Use routines, reminders, and screen-time limits to make space for what matters.','coral'],
+  ['✦','Grow intentionally','Journal, reflect, run personal transformation plans, and learn from your patterns.','violet'],
+  ['⌁','Get smart guidance','Forecast goal pace, spot overload, understand life balance, and ask your private AI coach.','green'],
+];
+const views = [
+  { name:'Today', eyebrow:'YOUR DAILY BRIEF', title:'Good morning, Joseph.', subtitle:'A focused day starts with three clear moves.', stat:'74', label:'Momentum', items:['Finish proposal draft','30 minute walk','Transfer to savings'] },
+  { name:'Goals', eyebrow:'GOAL PACE', title:'Move the vision forward.', subtitle:'See what is on track before it slips.', stat:'68%', label:'Year in motion', items:['Launch design studio','Build emergency reserve','Read 24 books'] },
+  { name:'Money', eyebrow:'MONEY OVERVIEW', title:'Give every franc a job.', subtitle:'Know what came in, went out, and moved you forward.', stat:'42%', label:'Savings target', items:['Emergency fund','Family reserve','Debt payoff'] },
+];
+const story = [
+  { title: 'Start with what matters.', detail: 'You decide where you want life to go.', image: 'https://images.pexels.com/photos/7552361/pexels-photo-7552361.jpeg?auto=compress&cs=tinysrgb&w=1200', alt: 'Woman writing plans in a notebook', tag: 'YOUR VISION' },
+  { title: 'Give it a place in your day.', detail: 'A goal becomes a few actions you can actually take.', image: 'https://images.pexels.com/photos/3769021/pexels-photo-3769021.jpeg?auto=compress&cs=tinysrgb&w=1200', alt: 'Person working through a plan at a desk', tag: 'YOUR PLAN' },
+  { title: 'See the progress you made.', detail: 'Check in, learn, and make tomorrow a little clearer.', image: 'https://images.pexels.com/photos/5717455/pexels-photo-5717455.jpeg?auto=compress&cs=tinysrgb&w=1200', alt: 'Person reflecting quietly', tag: 'YOUR GROWTH' },
+];
+const featureImages = [
+  'https://images.pexels.com/photos/7552361/pexels-photo-7552361.jpeg?auto=compress&cs=tinysrgb&w=1400',
+  'https://images.pexels.com/photos/3769021/pexels-photo-3769021.jpeg?auto=compress&cs=tinysrgb&w=1400',
+  'https://images.pexels.com/photos/4386431/pexels-photo-4386431.jpeg?auto=compress&cs=tinysrgb&w=1400',
+  'https://images.pexels.com/photos/5717455/pexels-photo-5717455.jpeg?auto=compress&cs=tinysrgb&w=1400',
+  'https://images.pexels.com/photos/3771118/pexels-photo-3771118.jpeg?auto=compress&cs=tinysrgb&w=1400',
+  'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=1400',
+];
+const questions = [
+  { question: 'What is MY LIFE OS?', answer: 'A personal planning system that brings your vision, goals, tasks, habits, money, and reviews into one place. The web companion covers your daily dashboard, goals, and finance; the mobile app includes more tools.' },
+  { question: 'Do I need to set up every part of my life at once?', answer: 'No. Start with one goal or a few priorities for today. Add habits, money tracking, and other areas when they are useful to you.' },
+  { question: 'Can I use it on my phone?', answer: 'The mobile app is built for daily use. Availability depends on how the app is distributed; the web companion works in a browser.' },
+  { question: 'Does the AI coach read my private journal?', answer: 'The coach uses summary numbers. It does not receive journal text or task notes unless you explicitly ask it to reflect on a journal entry. AI features also require the service to be configured.' },
+];
+function Arrow(){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>}
+function Logo(){return <img className="site-logo" src="/brand-icon.png" alt="" width="34" height="34"/>}
 
-export default function Today() {
-  const ready = useRequireSession();
-  const { data, error, loading, reload } = useApi<Dash>('/dashboard/today', ready);
-  const [busy, setBusy] = useState<string | null>(null);
-  if (!ready || loading) return <p className="muted">Loading…</p>;
-  if (error || !data) return <p className="err">{error ?? 'Could not load.'} <button onClick={reload}>Retry</button></p>;
-  const today = new Date().toISOString().slice(0, 10);
-  async function complete(id: string) { setBusy(id); try { await api(`/tasks/${id}`, { method: 'PATCH', body: { completed: true } }); reload(); } finally { setBusy(null); } }
-  async function check(id: string, done: boolean) { setBusy(id); try { await api(`/habits/${id}/completions/${today}`, { method: done ? 'DELETE' : 'PUT', body: done ? undefined : {} }); reload(); } finally { setBusy(null); } }
-  return (
-    <main>
-      <section className="hero"><small>Momentum</small><h1 style={{ fontSize: 48, margin: 0 }}>{data.momentum ?? '–'}</h1><span>{data.summary.tasks_done_today} tasks done today</span></section>
-      <div className="grid">
-        <section className="card"><h2>Today&apos;s priorities</h2>
-          {data.priorities.length === 0 ? <p className="muted">Nothing due. Enjoy the space.</p> : (
-            <ul className="clean">{data.priorities.map((p) => (
-              <li key={p.id}><label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <input type="checkbox" style={{ width: 20, margin: 0 }} disabled={busy === p.id} onChange={() => complete(p.id)} />
-                <span>{p.title}{p.due_date && p.due_date < today ? <span className="pill" style={{ marginLeft: 8, color: 'var(--danger)' }}>overdue</span> : null}</span></label></li>))}</ul>)}
-        </section>
-        <section className="card"><h2>Daily habits</h2>
-          <ul className="clean">{data.habits.map((h) => (
-            <li key={h.id}><label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <input type="checkbox" style={{ width: 20, margin: 0 }} checked={h.stats.completed_today} disabled={busy === h.id} onChange={() => check(h.id, h.stats.completed_today)} />
-              <span>{h.name} <span className="muted">· {h.stats.streak}-day streak</span></span></label></li>))}</ul>
-        </section>
-      </div>
-      {data.insights?.length ? <section className="card" style={{ marginTop: 16 }}><h2>Smart insights</h2><ul className="clean">{data.insights.map((i, k) => <li key={k}><strong>{i.title}</strong><div className="muted">{i.body}</div></li>)}</ul></section> : null}
-    </main>
-  );
+export default function LandingPage(){
+  const [view,setView]=useState(0); const [menu,setMenu]=useState(false); const [scene,setScene]=useState(0); const demo=views[view];
+  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const timer=window.setInterval(()=>setScene(current=>(current+1)%story.length),4300);return()=>window.clearInterval(timer)},[]);
+  useEffect(()=>{const nodes=document.querySelectorAll('[data-reveal]');const observer=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('is-visible')),{threshold:.12});nodes.forEach(n=>observer.observe(n));return()=>observer.disconnect()},[]);
+  return <main className="landing">
+    <div className="site-announcement"><span className="announcement-spark">✦</span> A calmer way to plan, act, and grow <a href="#system">Explore the system <span aria-hidden="true">↗</span></a></div>
+    <header className="marketing-nav"><Link href="/" className="brand"><Logo/><span>MY LIFE <b>OS</b></span></Link><button className="menu-toggle" onClick={()=>setMenu(!menu)} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="marketing-links"><span/><span/></button><nav id="marketing-links" className={menu?'nav-links open':'nav-links'} aria-label="Site navigation"><Link href="/how-it-works">How it works</Link><Link href="/features">Features</Link><Link href="/about">About</Link><a href="#product" onClick={()=>setMenu(false)}>Product preview</a><Link className="nav-login" href="/login">Sign in</Link><Link className="nav-cta" href="/signup">Get started</Link></nav></header>
+    <section className="landing-hero"><div className="hero-glow one"/><div className="hero-glow two"/>
+      <div className="hero-copy" data-reveal><div className="eyebrow"><span/> ONE LIFE. ONE SYSTEM.</div><h1>Your whole life,<br/><em>working together.</em></h1><p>Turn the life you imagine into the days you actually live. MY LIFE OS brings your goals, habits, money, focus, and growth into one calm, intelligent system.</p><div className="hero-actions"><Link className="button primary" href="/login">Build your life system <Arrow/></Link><a className="text-link" href="#product"><span className="play">▶</span> See the product</a></div><div className="trust-row"><span className="trust-symbol">✳</span><p><strong>Made for real life</strong><small>Personal planning · English & French</small></p></div></div>
+      <div className="hero-visual" data-reveal><div className="orbit orbit-one"><span>Goals</span><span>Money</span><span>Focus</span></div><div className="phone-frame"><div className="phone-top"><span>9:41</span><b>MY LIFE OS</b><span>●●●</span></div><div className="phone-body"><p className="phone-date">TUESDAY · DECEMBER 1</p><h2>Good morning, Joseph.</h2><p className="phone-sub">Three deliberate moves will make today count.</p><div className="momentum-card"><div><small>DAILY MOMENTUM</small><strong>74</strong><span>/100</span></div><div className="ring"><span>74%</span></div></div><div className="phone-section"><div><b>Today&apos;s focus</b><small>3 priorities</small></div>{['Finish proposal draft','30 minute walk','Transfer to savings'].map((x,i)=><div className="task-row" key={x}><span className={i===0?'check done':'check'}>{i===0?'✓':''}</span><p>{x}<small>{i===0?'Work · High priority':i===1?'Health · 7 day streak':'Money · 25,000 XAF'}</small></p><b>{i===0?'Done':i===1?'7':'›'}</b></div>)}</div></div><div className="phone-tabs"><b>◉<small>Today</small></b><span>◫<small>Plan</small></span><span>◒<small>Money</small></span><span>◎<small>Me</small></span></div></div><div className="float-card insight"><span>✦</span><div><small>SMART INSIGHT</small><b>Your best focus window</b><p>Tuesday mornings · 8–11 AM</p></div></div><div className="float-card streak"><span>↗</span><div><b>12 day streak</b><small>Morning routine</small></div></div></div>
+    </section>
+    <section className="people-strip" aria-label="Life in motion"><div className="people-image"><img src="https://images.pexels.com/photos/7552361/pexels-photo-7552361.jpeg?auto=compress&cs=tinysrgb&w=1100" alt="Woman planning in a notebook" loading="lazy"/></div><div className="people-image"><img src="https://images.pexels.com/photos/3769021/pexels-photo-3769021.jpeg?auto=compress&cs=tinysrgb&w=1100" alt="Person working at a desk" loading="lazy"/></div><div className="people-message"><span>THE HUMAN SIDE OF PROGRESS</span><strong>Some days are busy.<br/>Your direction can still be clear.</strong><a href="https://www.pexels.com/video/woman-writing-on-diary-6607913/" target="_blank" rel="noopener noreferrer">Watch a short film about reflection <span aria-hidden="true">↗</span></a><small>Film by Anastasia Shuraeva on Pexels</small></div></section>
+    <section className="promise-strip"><span>PLAN WITH CLARITY</span><i/><span>ACT WITH INTENTION</span><i/><span>GROW WITH INSIGHT</span><i/><span>LIVE IN BALANCE</span></section>
+    <section className="system-section story-section" id="system"><div className="section-heading"><div><p className="eyebrow">HOW IT WORKS</p><h2>A system built around<br/><em>your whole life.</em></h2></div><p>Follow one ordinary day. See how a bigger vision becomes something you can do now.</p></div><div className="story-player" aria-live="off"><div className="story-image" key={scene}><img src={story[scene].image} alt={story[scene].alt}/><span>{story[scene].tag}</span></div><div className="story-content"><small>ONE DAY, THREE MOMENTS</small><h3>{story[scene].title}</h3><p>{story[scene].detail}</p><div className="story-progress" aria-hidden="true">{story.map((item,index)=><span className={index===scene?'active':''} key={item.tag}/>)}</div></div></div></section>
+    <section className="features-section immersive-features" id="features"><div className="center-heading"><p className="eyebrow">EVERYTHING IN ITS PLACE</p><h2>One home for the life<br/>you&apos;re <em>building.</em></h2><p>Take a closer look at each part of the system.</p></div><div className="feature-stories">{modules.map((m,index)=><article className={`feature-story feature-story-${index}`} key={m[1]}><div className="feature-story-image"><img src={featureImages[index]} alt="A person making space for their plans and daily life" loading="lazy"/></div><div className="feature-story-copy"><span className="feature-count">{String(index+1).padStart(2,'0')} / {String(modules.length).padStart(2,'0')}</span><span className="feature-story-icon">{m[0]}</span><h3>{m[1]}</h3><p>{m[2]}</p><a href="#product">See the product <span aria-hidden="true">↗</span></a></div></article>)}</div></section>
+    <section className="product-section" id="product" data-reveal><div className="product-copy"><p className="eyebrow light"><span/> YOUR LIFE, IN CONTEXT</p><h2>Know where you stand.<br/>Know what comes next.</h2><p>Open the app and see the shape of your day: the commitments that matter, the habits you are building, and the goals they move forward.</p><div className="view-tabs">{views.map((v,i)=><button className={view===i?'active':''} onClick={()=>setView(i)} key={v.name}>{v.name}</button>)}</div><ul>{[['01','Find your next step','A clear priority for the moment you are in.'],['02','See the whole picture','Your actions and goals belong in the same view.'],['03','Make a better choice','Use what you have learned to plan the next day.']].map(x=><li key={x[0]}><b>{x[0]}</b><span><strong>{x[1]}</strong><small>{x[2]}</small></span></li>)}</ul></div>
+      <div className="desktop-demo" key={demo.name}><div className="demo-sidebar"><Logo/>{['⌂','✓','◎','◒','◇','✦'].map((x,i)=><i className={i===view?'active':''} key={i}>{x}</i>)}</div><div className="demo-main"><div className="demo-top"><span>MY LIFE OS / {demo.name.toUpperCase()}</span><i>Joseph N.</i></div><p>{demo.eyebrow}</p><h3>{demo.title}</h3><small>{demo.subtitle}</small><div className="demo-grid"><div className="demo-score"><span>{demo.label}</span><b>{demo.stat}</b><div><i/></div><small>On track this week</small></div><div className="demo-list"><span>TODAY&apos;S FOCUS <b>•••</b></span>{demo.items.map((item,i)=><p key={item}><i className={i===0?'complete':''}>{i===0?'✓':''}</i><b>{item}</b><small>{i===0?'In progress':'Planned'}</small></p>)}</div></div></div></div>
+    </section>
+    <section className="editorial-section" aria-labelledby="everyday-heading"><div className="editorial-wrap"><div className="editorial-art" data-reveal><div className="art-sun"/><div className="art-window"><span>YOUR DAY, IN FOCUS</span><strong>Make room for<br/>what matters.</strong><div className="art-lines"><i/><i/><i/></div><div className="art-note">A little progress adds up.</div></div><div className="art-badge">✦<small>LIVE INTENTIONALLY</small></div></div><div className="editorial-copy" data-reveal><p className="eyebrow"><span/> THE DAILY PRACTICE</p><h2 id="everyday-heading">A life changes in<br/><em>ordinary moments.</em></h2><p>It happens when you choose a priority in the morning, make time for someone, save what you can, or stop to reflect at night. MY LIFE OS gives those moments a place to connect.</p><div className="editorial-points"><div><span>01</span><strong>Begin with direction</strong><small>Choose the priorities that serve your larger goals.</small></div><div><span>02</span><strong>Stay present in the work</strong><small>Keep tasks, routines, and reminders close at hand.</small></div><div><span>03</span><strong>Learn from the day</strong><small>Reflect and make tomorrow a little clearer.</small></div></div><Link href="/how-it-works" className="editorial-link">Explore the daily rhythm <span aria-hidden="true">↗</span></Link></div></div></section>
+    <section className="audience-section" data-reveal><div className="audience-heading"><p className="eyebrow"><span/> BUILT FOR THE MANY PARTS OF YOU</p><h2>One place to bring<br/><em>it all together.</em></h2><p>Life does not happen in separate tabs. Your system should make room for everything you care about.</p></div><div className="audience-cards"><article><span className="audience-icon">⌁</span><h3>For the builder</h3><p>Turn a long term vision into projects, milestones, and meaningful daily action.</p><a href="#features">Explore goals <span aria-hidden="true">↗</span></a></article><article><span className="audience-icon">◒</span><h3>For the planner</h3><p>Bring schedules, habits, money, and responsibilities into a clearer rhythm.</p><a href="#features">Explore planning <span aria-hidden="true">↗</span></a></article><article><span className="audience-icon">✳</span><h3>For the growing self</h3><p>Notice patterns, reflect honestly, and keep moving toward the person you want to be.</p><a href="#features">Explore growth <span aria-hidden="true">↗</span></a></article></div></section>
+    <section className="questions-section" id="questions"><div className="questions-wrap"><div className="questions-intro" data-reveal><p className="eyebrow"><span/> GOOD TO KNOW</p><h2>A few things<br/><em>you might ask.</em></h2><p>Get a clearer picture of how MY LIFE OS fits into your everyday life.</p><Link href="/login" className="button primary">Get started <Arrow/></Link></div><div className="question-list" data-reveal>{questions.map(({question,answer})=><details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></div></section>
+    <section className="final-cta" data-reveal><div className="cta-orbit"/><div><p className="eyebrow light"><span/> START WHERE YOU ARE</p><h2>Your life deserves<br/>a system of its own.</h2><p>Bring your goals, habits, money, focus, and growth together. One clear next step at a time.</p><Link className="button light-button" href="/login">Start building your life <Arrow/></Link><small>No perfect plan required. Just a place to begin.</small></div></section>
+    <SiteFooter /><Link href="/signup" className="floating-cta" aria-label="Get started with MY LIFE OS">✦</Link>
+  </main>
 }

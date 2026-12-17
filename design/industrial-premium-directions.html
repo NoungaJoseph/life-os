@@ -1,0 +1,113 @@
+<style>
+  #life-os-directions {
+    --ink: light-dark(#151713, #f1f0e8);
+    --muted-ink: light-dark(#6d7067, #9da397);
+    --shell: light-dark(#e7e5dc, #11140f);
+    --panel: light-dark(#f7f6f0, #191d17);
+    --line: light-dark(#c9c7bc, #32382e);
+    --accent: light-dark(#b58a36, #d6ae58);
+    --signal: light-dark(#137d67, #48c3a4);
+    color: var(--ink);
+    padding-bottom: 2.75rem;
+  }
+  #life-os-directions .stage { min-height: 690px; display: grid; place-items: start center; padding: 18px 8px; }
+  #life-os-directions .phone { width: min(100%, 350px); min-height: 650px; box-sizing: border-box; overflow: hidden; border-radius: 30px; background: var(--shell); border: 1px solid var(--line); box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 18%, transparent); font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  #life-os-directions .top { display:flex; justify-content:space-between; align-items:center; padding: 16px 20px 8px; color:var(--muted-ink); font-size:12px; font-weight:600; }
+  #life-os-directions .content { padding: 10px 18px 22px; display:grid; gap:18px; }
+  #life-os-directions .eyebrow { color:var(--accent); font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+  #life-os-directions h2 { margin:4px 0 0; font-size:28px; line-height:1.05; letter-spacing:-.035em; font-weight:650; }
+  #life-os-directions p { margin:6px 0 0; color:var(--muted-ink); font-size:13px; line-height:1.45; }
+  #life-os-directions .summary { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; display:grid; gap:14px; }
+  #life-os-directions .summary-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted-ink); }
+  #life-os-directions .score { font-size:34px; line-height:1; font-weight:680; letter-spacing:-.045em; }
+  #life-os-directions .score span { font-size:13px; color:var(--muted-ink); font-weight:500; letter-spacing:0; }
+  #life-os-directions .rail { height:5px; background:color-mix(in srgb, var(--line) 75%, transparent); border-radius:99px; overflow:hidden; }
+  #life-os-directions .rail > span { display:block; width:68%; height:100%; background:var(--accent); border-radius:99px; }
+  #life-os-directions .section-title { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:650; }
+  #life-os-directions .list { display:grid; }
+  #life-os-directions .row { min-height:58px; display:grid; grid-template-columns:34px 1fr auto; align-items:center; gap:11px; border-bottom:1px solid var(--line); }
+  #life-os-directions .row:last-child { border-bottom:0; }
+  #life-os-directions .mark { width:30px; height:30px; display:grid; place-items:center; border-radius:9px; background:color-mix(in srgb, var(--accent) 13%, transparent); color:var(--accent); font-size:13px; font-weight:700; }
+  #life-os-directions .label { font-size:14px; font-weight:600; }
+  #life-os-directions .meta { margin-top:2px; color:var(--muted-ink); font-size:11px; }
+  #life-os-directions .status { color:var(--signal); font-size:11px; font-weight:700; }
+  #life-os-directions .primary { min-height:48px; border:0; border-radius:13px; background:var(--ink); color:var(--shell); font:inherit; font-size:14px; font-weight:700; width:100%; }
+  #life-os-directions .nav { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--line); margin-top:6px; padding:10px 8px 14px; }
+  #life-os-directions .nav span { text-align:center; color:var(--muted-ink); font-size:10px; font-weight:600; }
+  #life-os-directions .nav .active { color:var(--ink); }
+
+  #life-os-directions .precision .phone { --shell: light-dark(#eeede7, #0d100d); --panel: light-dark(#fbfaf5, #171b16); --line: light-dark(#d3d1c6, #2a3028); }
+  #life-os-directions .precision .summary { border-radius:13px; }
+  #life-os-directions .precision .mark { border-radius:6px; }
+
+  #life-os-directions .ledger .phone { --shell: light-dark(#e9e6dc, #10120f); --panel: light-dark(#f5f0e4, #1d201a); --line: light-dark(#c8c1ae, #36392f); }
+  #life-os-directions .ledger h2 { font-family: Georgia, serif; font-weight:600; letter-spacing:-.025em; }
+  #life-os-directions .ledger .summary { border-left:4px solid var(--accent); border-radius:4px; }
+  #life-os-directions .ledger .primary { border-radius:4px; background:var(--accent); color:#17130b; }
+  #life-os-directions .ledger .mark { border-radius:2px; }
+
+  #life-os-directions .instrument .phone { --shell: light-dark(#e2e4df, #0c1111); --panel: light-dark(#f2f4ef, #141b1a); --line: light-dark(#bcc2bc, #293432); --accent: light-dark(#a66d24, #e0a449); }
+  #life-os-directions .instrument .summary { border-radius:8px; box-shadow:inset 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent); }
+  #life-os-directions .instrument .score { font-variant-numeric:tabular-nums; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #life-os-directions .instrument .row { min-height:62px; }
+  #life-os-directions .instrument .mark { border-radius:50%; background:transparent; border:1px solid var(--accent); }
+  #life-os-directions .instrument .primary { border-radius:8px; }
+
+  @media (max-width: 420px) {
+    #life-os-directions .stage { padding-inline:0; }
+    #life-os-directions .phone { border-radius:22px; }
+  }
+</style>
+
+<div id="life-os-directions" class="viz-carousel viz-dotted-background" aria-label="Industrial premium mobile design directions">
+  <section class="precision" data-variant="Precision" aria-label="Precision design direction">
+    <div class="stage"><div class="phone">
+      <div class="top"><span>09:41</span><span>MY LIFE OS</span></div>
+      <main class="content">
+        <header><div class="eyebrow">Tuesday · Nov 24</div><h2>Good evening, Joseph.</h2><p>Three deliberate moves will close the day well.</p></header>
+        <section class="summary"><div class="summary-head"><span>DAY COMPLETION</span><span>68%</span></div><div class="score">7 <span>of 10 actions</span></div><div class="rail"><span></span></div></section>
+        <section><div class="section-title"><span>Now</span><span class="status">ON TRACK</span></div><div class="list">
+          <div class="row"><div class="mark">01</div><div><div class="label">Daily rundown</div><div class="meta">Habits, money and reflection</div></div><div class="status">10 min</div></div>
+          <div class="row"><div class="mark">02</div><div><div class="label">Transfer to savings</div><div class="meta">Family reserve · 25,000 XAF</div></div><div>›</div></div>
+          <div class="row"><div class="mark">03</div><div><div class="label">Plan tomorrow</div><div class="meta">Choose the first important action</div></div><div>›</div></div>
+        </div></section>
+        <button class="primary" type="button">Start daily rundown</button>
+      </main>
+      <nav class="nav" aria-label="Main navigation"><span class="active">Today</span><span>Plan</span><span>Money</span><span>Profile</span></nav>
+    </div></div>
+  </section>
+
+  <section class="ledger" data-variant="Executive Ledger" aria-label="Executive ledger design direction" hidden>
+    <div class="stage"><div class="phone">
+      <div class="top"><span>09:41</span><span>LIFE / 024</span></div>
+      <main class="content">
+        <header><div class="eyebrow">Daily brief</div><h2>Tuesday,<br>24 November</h2><p>A restrained editorial system for people, priorities and money.</p></header>
+        <section class="summary"><div class="summary-head"><span>READINESS</span><span>UPDATED NOW</span></div><div class="score">68<span>% complete</span></div><div class="rail"><span></span></div></section>
+        <section><div class="section-title"><span>Today’s ledger</span><span>3 open</span></div><div class="list">
+          <div class="row"><div class="mark">A</div><div><div class="label">Close the day</div><div class="meta">Evening review · due 22:00</div></div><div>›</div></div>
+          <div class="row"><div class="mark">B</div><div><div class="label">Protect the reserve</div><div class="meta">Save 25,000 XAF</div></div><div>›</div></div>
+          <div class="row"><div class="mark">C</div><div><div class="label">Set tomorrow’s priority</div><div class="meta">One meaningful action</div></div><div>›</div></div>
+        </div></section>
+        <button class="primary" type="button">Open daily brief</button>
+      </main>
+      <nav class="nav" aria-label="Main navigation"><span class="active">Brief</span><span>Goals</span><span>Ledger</span><span>Self</span></nav>
+    </div></div>
+  </section>
+
+  <section class="instrument" data-variant="Instrument" aria-label="Instrument design direction" hidden>
+    <div class="stage"><div class="phone">
+      <div class="top"><span>09:41</span><span>STATUS · ACTIVE</span></div>
+      <main class="content">
+        <header><div class="eyebrow">System overview</div><h2>Daily control</h2><p>A technical, calm interface with clear states and tactile controls.</p></header>
+        <section class="summary"><div class="summary-head"><span>EXECUTION INDEX</span><span>+12 TODAY</span></div><div class="score">068<span>/100</span></div><div class="rail"><span></span></div></section>
+        <section><div class="section-title"><span>Active operations</span><span class="status">03 QUEUED</span></div><div class="list">
+          <div class="row"><div class="mark">1</div><div><div class="label">Daily rundown</div><div class="meta">CHECK-IN MODULE</div></div><div class="status">READY</div></div>
+          <div class="row"><div class="mark">2</div><div><div class="label">Savings transfer</div><div class="meta">25,000 XAF · FAMILY</div></div><div>›</div></div>
+          <div class="row"><div class="mark">3</div><div><div class="label">Tomorrow setup</div><div class="meta">PRIORITY SELECTION</div></div><div>›</div></div>
+        </div></section>
+        <button class="primary" type="button">Run evening sequence</button>
+      </main>
+      <nav class="nav" aria-label="Main navigation"><span class="active">Control</span><span>Tasks</span><span>Funds</span><span>System</span></nav>
+    </div></div>
+  </section>
+</div>

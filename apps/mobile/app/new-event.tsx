@@ -19,7 +19,7 @@ import { useDashboard, useRefreshAll } from '../src/lib/hooks';
 import { CalendarEvent } from '../src/lib/types';
 import { useTheme } from '../src/theme/useTheme';
 
-const KINDS = ['event', 'meeting', 'follow_up', 'reminder'] as const;
+const KINDS = ['event', 'meeting', 'follow_up', 'reminder', 'birthday'] as const;
 
 const makeSchema = (t: TFunction) =>
   z.object({
@@ -72,6 +72,7 @@ export default function NewEvent() {
           title: f.title,
           kind: f.kind,
           starts_at: toLocalIso(f.event_date, f.event_time),
+          ...(f.kind === 'birthday' ? { recurrence_rule: 'yearly' } : {}),
           ...(f.location?.trim() ? { location: f.location.trim() } : {}),
           ...(f.notes?.trim() ? { notes: f.notes.trim() } : {}),
         },

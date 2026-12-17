@@ -51,11 +51,14 @@ export interface GoalView {
   id: string; title: string; description: string | null; goal_type: string; status: string; priority: string;
   parent_goal_id: string | null; pillar_id: string | null; life_area_id: string | null; target_date: string | null;
   measurement_type: string; target_value: number | null; current_value: number; unit: string | null;
+  checkin_frequency?: 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'custom'; checkin_days?: number[] | null; checkin_day_of_month?: number | null;
+  checkin_value?: number | null;
   child_count: number; progress: number; projection: GoalProjection;
 }
 export interface Task {
   id: string; title: string; notes?: string | null; priority: 'low' | 'medium' | 'high'; due_date: string | null;
   completed_at: string | null; goal_id: string | null; overdue?: boolean;
+  recurrence_rule?: 'weekly' | 'monthly' | null;
 }
 export interface DashboardHabit {
   id: string; name: string; frequency: string; stats: HabitStats;
@@ -80,7 +83,8 @@ export interface JournalEntry { id: string; entry_date: string; mood: number | n
 export interface CalendarEvent {
   id: string;
   title: string;
-  kind: 'event' | 'meeting' | 'follow_up' | 'reminder';
+  kind: 'event' | 'meeting' | 'follow_up' | 'reminder' | 'birthday';
+  recurrence_rule?: 'yearly' | null;
   starts_at: string;
   ends_at?: string | null;
   location?: string | null;

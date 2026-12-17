@@ -27,7 +27,8 @@
             "backgroundColor": "#0F120F"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": true,

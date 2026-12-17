@@ -26,12 +26,14 @@ type DailyReviewRow = { id: string; review_date: string; wins: string | null; le
 type FoodLogRow = { id: string; meal_type: string; description: string };
 type CalendarEventRow = { id: string; title: string; starts_at: string; location?: string | null };
 type MealPlanRow = { id: string; meal_type: string; custom_name: string | null };
+type GoalFollowupRow = { id: string; goal_id: string; goal_title: string; prompt: string; checkin_date: string; overdue: boolean; answer: 'yes' | 'no' | 'not_applicable' | 'prefer_not' | null };
 type QuitBehaviorRow = {
   id: string;
   area_id: string;
   area_title: string;
   reason: string;
   title: string;
+  direction: 'build' | 'quit';
   target_days: number | null;
   reward_text: string;
   progress: {
@@ -71,6 +73,7 @@ export default function EveningCheckin() {
   const tomorrowEventsQ = useQuery({ queryKey: ['calendar-events', tomorrowDate], queryFn: () => api<CalendarEventRow[]>(`/calendar-events?from=${tomorrowDate}&to=${tomorrowDate}&pageSize=50`) });
   const tomorrowMealsQ = useQuery({ queryKey: ['meal-plans', tomorrowDate], queryFn: () => api<MealPlanRow[]>(`/meal-plans?from=${tomorrowDate}&to=${tomorrowDate}&pageSize=20`) });
   const quitQ = useQuery({ queryKey: ['quit-behaviors-active'], queryFn: () => api<QuitBehaviorRow[]>('/transformation/quit-behaviors/active') });
+  const followupsQ = useQuery({ queryKey: ['goal-followups', today], queryFn: () => api<GoalFollowupRow[]>(`/goal-followups/today?date=${today}`) });
   const [quitFeedback, setQuitFeedback] = useState<Record<string, 'success' | 'urge' | 'relapse'>>({});
   const [tomorrowBreakfast, setTomorrowBreakfast] = useState('');
 
@@ -112,6 +115,11 @@ export default function EveningCheckin() {
       setErr(null);
       void refreshAll();
     },
+    onError: (e) => setErr(errorMessage(e, t)),
+  });
+  const answerFollowup = useMutation({
+    mutationFn: ({ id, date, answer }: { id: string; date: string; answer: GoalFollowupRow['answer'] }) => api(`/goal-followups/${id}/${date}`, { method: 'PUT', body: { answer } }),
+    onSuccess: () => { success(); void followupsQ.refetch(); void refreshAll(); },
     onError: (e) => setErr(errorMessage(e, t)),
   });
 
@@ -262,7 +270,7 @@ export default function EveningCheckin() {
 
   const renderGoalCard = (g: GoalView) => {
     const val = goalInputs[g.id] ?? '';
-    const canValue = g.measurement_type !== 'milestones' && g.child_count === 0;
+    const canValue = !g.checkin_frequency && g.measurement_type !== 'milestones' && g.child_count === 0;
     const parsedVal = parseMoneyInput(val);
     return (
       <Card key={g.id} className="gap-3">
@@ -358,8 +366,8 @@ export default function EveningCheckin() {
 
           {(quitQ.data ?? []).length > 0 && (
             <View className="gap-3">
-              <SectionHeader title={t('eveningCheckin.quitFollowupTitle')} />
-              <Text size="xs" muted>{t('eveningCheckin.quitFollowupHint')}</Text>
+              <SectionHeader title={t('eveningCheckin.transformationFollowupTitle')} />
+              <Text size="xs" muted>{t('eveningCheckin.transformationFollowupHint')}</Text>
               {(quitQ.data ?? []).map((qb) => {
                 const status = quitFeedback[qb.id] ?? qb.progress.today_status;
                 const p = qb.progress;
@@ -370,32 +378,30 @@ export default function EveningCheckin() {
                         <Text weight="700">{qb.title}</Text>
                         {qb.area_title ? <Text size="xs" muted>{qb.area_title}</Text> : null}
                       </View>
-                      <Pill
+                      {qb.direction === 'quit' ? <Pill
                         label={p.target_days ? t('transformation.streakProgress', { current: p.current, target: p.target_days }) : t('transformation.days', { count: p.current })}
                         tone={p.goal_achieved ? 'success' : 'info'}
-                      />
+                      /> : null}
                     </View>
                     {p.target_days ? <ProgressBar value={p.current / p.target_days} tone={p.goal_achieved ? 'success' : 'info'} /> : null}
-                    {qb.reward_text ? (
-                      <Text size="xs" color={theme.gold}>{t('transformation.rewardShow', { reward: qb.reward_text })}</Text>
-                    ) : null}
                     {p.goal_achieved && p.target_days ? (
                       <Hero colors={['#0F766E', '#14B8A6']}>
                         <Text size="xs" weight="700" color="#FFFFFF">{t('transformation.goalAchievedTitle')}</Text>
                         <Text size="xs" color="#E6FFFB">{t('transformation.goalAchievedBody', { target: p.target_days })}</Text>
                       </Hero>
                     ) : null}
-                    {status === 'success' ? <Pill label={t('eveningCheckin.quitCleanLogged')} tone="success" /> : null}
+                    {status === 'success' ? <Pill label={t(qb.direction === 'build' ? 'eveningCheckin.transformationDone' : 'eveningCheckin.quitCleanLogged')} tone="success" /> : null}
                     {status === 'urge' ? <Pill label={t('eveningCheckin.quitUrgeLogged')} tone="info" /> : null}
                     {status === 'relapse' ? <Pill label={t('eveningCheckin.quitSlipLogged')} tone="warning" /> : null}
                     <Button
-                      title={t('eveningCheckin.quitStayedClean')}
+                      title={t(qb.direction === 'build' ? 'eveningCheckin.transformationComplete' : 'eveningCheckin.quitStayedClean')}
                       variant={status === 'success' ? 'ghost' : 'primary'}
                       icon="checkmark-circle-outline"
+                      disabled={status === 'success'}
                       loading={logQuitEvent.isPending && logQuitEvent.variables?.behaviorId === qb.id && logQuitEvent.variables.kind === 'success'}
                       onPress={() => logQuitEvent.mutate({ behaviorId: qb.id, kind: 'success' })}
                     />
-                    <Row gap={8}>
+                    {qb.direction === 'quit' ? <Row gap={8}>
                       <View className="flex-1">
                         <Button
                           title={t('eveningCheckin.quitHadUrge')}
@@ -412,7 +418,7 @@ export default function EveningCheckin() {
                           onPress={() => logQuitEvent.mutate({ behaviorId: qb.id, kind: 'relapse' })}
                         />
                       </View>
-                    </Row>
+                    </Row> : null}
                   </Card>
                 );
               })}
@@ -424,6 +430,21 @@ export default function EveningCheckin() {
       {step === 1 && (
         <View className="gap-3">
           <Text size="lg" serif>{t('eveningCheckin.qGoals')}</Text>
+          <SectionHeader title={t('eveningCheckin.guidedFollowups')} />
+          {(followupsQ.data ?? []).length === 0 ? (
+            <Card><Text size="sm" muted>{t('eveningCheckin.noFollowups')}</Text></Card>
+          ) : (followupsQ.data ?? []).map((q) => (
+            <Card key={q.id} className="gap-3">
+              <View className="flex-row items-center justify-between"><Text size="xs" muted>{q.goal_title}</Text>{q.overdue ? <Pill label={t('eveningCheckin.overdueFollowup')} tone="warning" /> : null}</View>
+              <Text weight="600">{q.prompt}</Text>
+              <Row>
+                {(['yes', 'no', 'not_applicable', 'prefer_not'] as const).map((answer) => (
+                  <Chip key={answer} label={t(`eveningCheckin.followupAnswers.${answer}`)} selected={q.answer === answer}
+                    onPress={() => answerFollowup.mutate({ id: q.id, date: q.checkin_date, answer })} />
+                ))}
+              </Row>
+            </Card>
+          ))}
           <SectionHeader title={t('eveningCheckin.openTasks')} />
           <Card>
             {d.priorities.length === 0 ? (

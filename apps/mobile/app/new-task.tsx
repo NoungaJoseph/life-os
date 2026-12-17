@@ -19,6 +19,7 @@ const makeSchema = (t: TFunction) => z.object({
   priority: z.enum(['low', 'medium', 'high']),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, t('newTask.errors.date')).optional().or(z.literal('')),
   goal_id: z.string().uuid().optional(),
+  recurrence_rule: z.enum(['once', 'weekly', 'monthly']),
 });
 type Form = z.infer<ReturnType<typeof makeSchema>>;
 
@@ -33,15 +34,17 @@ export default function NewTask() {
   const [error, setError] = useState<string | null>(null);
   const schema = useMemo(() => makeSchema(t), [t]);
   const { control, handleSubmit, setValue, watch } = useForm<Form>({
-    resolver: zodResolver(schema), defaultValues: { title: '', notes: '', priority: 'medium', due_date: date ?? today },
+    resolver: zodResolver(schema), defaultValues: { title: '', notes: '', priority: 'medium', due_date: date ?? today, recurrence_rule: 'once' },
   });
   const due = watch('due_date');
   const prio = watch('priority');
   const goalId = watch('goal_id');
+  const recurrence = watch('recurrence_rule');
 
   const create = useMutation({
     mutationFn: (f: Form) => api('/tasks', { method: 'POST', body: {
       title: f.title, priority: f.priority, ...(f.notes ? { notes: f.notes } : {}), ...(f.due_date ? { due_date: f.due_date } : {}), ...(f.goal_id ? { goal_id: f.goal_id } : {}),
+      ...(f.recurrence_rule !== 'once' ? { recurrence_rule: f.recurrence_rule } : {}),
     } }),
     onSuccess: () => { success(); void refresh(); router.back(); },
     onError: (e) => setError(errorMessage(e, t)),
@@ -64,6 +67,8 @@ export default function NewTask() {
       <Controller control={control} name="due_date" render={({ field, fieldState }) => (
         <DateField label={t('newTask.orDate')} value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
       )} />
+      <Text size="sm" weight="600">{t('newTask.repeat')}</Text>
+      <Row>{(['once', 'weekly', 'monthly'] as const).map((value) => <Chip key={value} label={t(`newTask.recurrence.${value}`)} selected={recurrence === value} onPress={() => setValue('recurrence_rule', value)} />)}</Row>
       <Text size="sm" weight="600">{t('newTask.priority')}</Text>
       <Row>{(['low', 'medium', 'high'] as const).map((p) => <Chip key={p} label={t(`newTask.priorities.${p}`)} selected={prio === p} onPress={() => setValue('priority', p)} />)}</Row>
       {activeGoals.length > 0 && (

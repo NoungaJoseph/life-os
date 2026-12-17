@@ -1,33 +1,13 @@
 'use client';
 import { useApi, useRequireSession } from '../../lib/hooks';
 
-type S = { month: string; currency: string; income: number; spent: number; net: number; savings_rate: number | null;
-  categories: { category: string; spent: number; budget: number | null; over: boolean }[]; savings: { id: string; name: string; balance: number; target: number; pct: number }[] };
-const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+type Summary = { month: string; currency: string; income: number; spent: number; net: number; savings_rate: number | null; categories: { category: string; spent: number; budget: number | null; over: boolean }[]; savings: { id: string; name: string; balance: number; target: number; pct: number }[] };
+const fmt=(value:number)=>Math.round(value).toLocaleString('en-US');
 
-export default function Finance() {
-  const ready = useRequireSession();
-  const { data, error, loading } = useApi<S>('/finance/summary', ready);
-  if (!ready || loading) return <p className="muted">Loading…</p>;
-  if (error || !data) return <p className="err">{error ?? 'Could not load.'}</p>;
-  return (
-    <main>
-      <section className="hero"><small>Left this month ({data.currency})</small><h1 style={{ fontSize: 44, margin: 0 }}>{fmt(data.net)}</h1>
-        <span>{data.savings_rate === null ? 'Add income in the app to see your savings rate.' : `You kept ${data.savings_rate}% of what you earned.`}</span></section>
-      <div className="grid">
-        <section className="card"><h3>Income</h3><strong style={{ fontSize: 28 }}>{fmt(data.income)}</strong></section>
-        <section className="card"><h3>Spent</h3><strong style={{ fontSize: 28 }}>{fmt(data.spent)}</strong></section>
-      </div>
-      <section className="card" style={{ marginTop: 16 }}><h2>Where it went</h2>
-        {data.categories.length === 0 ? <p className="muted">No spending recorded this month.</p> : data.categories.map((c) => (
-          <div key={c.category}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{c.category}</span><span className="muted">{fmt(c.spent)}{c.budget !== null ? ` / ${fmt(c.budget)}` : ''}</span></div>
-            <div className={`bar ${c.over ? 'bad' : ''}`}><i style={{ width: `${c.budget ? Math.min(100, (c.spent / c.budget) * 100) : 100}%` }} /></div></div>))}
-      </section>
-      <section className="card" style={{ marginTop: 16 }}><h2>Savings</h2>
-        {data.savings.length === 0 ? <p className="muted">No savings goals yet.</p> : data.savings.map((g) => (
-          <div key={g.id}><strong>{g.name}</strong><div className="bar"><i style={{ width: `${g.pct}%` }} /></div><span className="muted">{fmt(g.balance)} of {fmt(g.target)}</span></div>))}
-      </section>
-      <p className="muted">All figures come from what you record. Nothing is connected to your bank.</p>
-    </main>
-  );
+export default function Finance(){
+  const ready=useRequireSession();
+  const {data,error,loading,reload}=useApi<Summary>('/finance/summary',ready);
+  if(!ready||loading)return <main className="app-page"><div className="app-loading">Loading your money overview…</div></main>;
+  if(error||!data)return <main className="app-page"><div className="app-error" role="alert">{error??'Could not load your finances.'}<button onClick={reload}>Try again</button></div></main>;
+  return <main className="app-page"><div className="app-page-heading"><div><p className="app-eyebrow">MONEY, WITH CONTEXT</p><h1>Your money picture.</h1><p>Understand what came in, what went out, and what you kept.</p></div><span className="app-period">{data.month}</span></div><section className="app-money-hero"><div><span>LEFT THIS MONTH</span><strong>{fmt(data.net)} <small>{data.currency}</small></strong><p>{data.savings_rate===null?'Record income to see your savings rate.':`You kept ${data.savings_rate}% of what you earned.`}</p></div><div className="app-money-art" aria-hidden="true"><i/><i/><i/></div></section><div className="app-money-stats"><article><span>INCOME</span><strong>{fmt(data.income)}</strong><small>{data.currency} received</small></article><article><span>SPENDING</span><strong>{fmt(data.spent)}</strong><small>{data.currency} recorded</small></article><article><span>SAVINGS RATE</span><strong>{data.savings_rate===null?'–':`${data.savings_rate}%`}</strong><small>of income kept</small></article></div><div className="app-content-grid app-finance-grid"><section className="app-panel"><div className="app-panel-title"><div><p>SPENDING</p><h2>Where it went</h2></div></div>{data.categories.length===0?<div className="app-empty"><span>◒</span><h3>No spending recorded.</h3><p>Your spending categories will appear here as you add expenses.</p></div>:<div className="app-finance-list">{data.categories.map(category=>{const width=category.budget?Math.min(100,Math.max(0,category.spent/category.budget*100)):100;return <div className="app-finance-row" key={category.category}><div><strong>{category.category}</strong><span>{fmt(category.spent)}{category.budget!==null?` / ${fmt(category.budget)}`:''} {data.currency}</span></div><div className={`app-overview-track ${category.over?'over':''}`}><i style={{width:`${width}%`}}/></div></div>})}</div>}</section><section className="app-panel"><div className="app-panel-title"><div><p>LOOKING AHEAD</p><h2>Savings goals</h2></div></div>{data.savings.length===0?<div className="app-empty"><span>◎</span><h3>No savings goals yet.</h3><p>Set a savings target in the mobile app to follow it here.</p></div>:<div className="app-finance-list">{data.savings.map(goal=><div className="app-finance-row" key={goal.id}><div><strong>{goal.name}</strong><span>{Math.max(0,Math.min(100,Math.round(goal.pct)))}%</span></div><div className="app-overview-track"><i style={{width:`${Math.max(0,Math.min(100,goal.pct))}%`}}/></div><small>{fmt(goal.balance)} of {fmt(goal.target)} {data.currency}</small></div>)}</div>}</section></div><p className="app-page-note">Figures come from the activity you record in MY LIFE OS. This view does not connect to your bank.</p></main>;
 }

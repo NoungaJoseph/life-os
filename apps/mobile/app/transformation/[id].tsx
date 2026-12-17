@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -8,7 +7,7 @@ import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { Button, Card, Chip, EmptyState, ErrorText, Field, Header, Hero, Loading, Pill, ProgressBar, Row, Screen, SectionHeader, Text, success } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { errorMessage } from '../../src/lib/errors';
-import { useTheme } from '../../src/theme/useTheme';
+import { shareRemotePdf } from '../../src/lib/shareFile';
 
 type Event = { id: string; kind: 'urge' | 'relapse' | 'success'; trigger_note: string; occurred_at: string };
 type QuitProgress = {
@@ -16,6 +15,7 @@ type QuitProgress = {
   best: number;
   target_days: number | null;
   progress_pct: number;
+  certificate_pct: number;
   days_remaining: number | null;
   latest_milestone: number | null;
   next_milestone: number | null;
@@ -41,7 +41,6 @@ const TARGET_PRESETS = [7, 14, 30, 60, 90] as const;
 export default function TransformationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const theme = useTheme();
   const qc = useQueryClient();
   const [title, setTitle] = useState('');
   const [editing, setEditing] = useState(false);
@@ -51,12 +50,8 @@ export default function TransformationDetail() {
   const [direction, setDirection] = useState<'build' | 'quit'>('build');
   const [habitId, setHabitId] = useState<string | null>(null);
   const [targetDaysInput, setTargetDaysInput] = useState('30');
-  const [rewardInput, setRewardInput] = useState('');
   const [editingBehaviorId, setEditingBehaviorId] = useState<string | null>(null);
   const [editTargetDays, setEditTargetDays] = useState('');
-  const [editReward, setEditReward] = useState('');
-  const [score, setScore] = useState('5');
-  const [targetScore, setTargetScore] = useState('8');
   const [note, setNote] = useState('');
   const [activeUrge, setActiveUrge] = useState<string | null>(null);
   const [activeRelapse, setActiveRelapse] = useState<string | null>(null);
@@ -85,7 +80,6 @@ export default function TransformationDetail() {
         habit_id: habitId,
         ...(direction === 'quit' ? {
           target_days: Number.isInteger(parsedTarget) && parsedTarget > 0 ? parsedTarget : null,
-          reward_text: rewardInput.trim(),
         } : {}),
       },
     }),
@@ -93,7 +87,6 @@ export default function TransformationDetail() {
       success();
       setTitle('');
       setHabitId(null);
-      setRewardInput('');
       refresh();
     },
   });
@@ -105,7 +98,6 @@ export default function TransformationDetail() {
         method: 'PATCH',
         body: {
           target_days: Number.isInteger(n) && n > 0 ? n : null,
-          reward_text: editReward.trim(),
         },
       });
     },
@@ -128,7 +120,14 @@ export default function TransformationDetail() {
     },
   });
 
-  const checkin = useMutation({ mutationFn: () => api(`/transformation/${id}/checkin`, { method: 'PUT', body: { current_score: Number(score), target_score: Number(targetScore), note } }), onSuccess: refresh });
+  const checkin = useMutation({ mutationFn: () => api(`/transformation/${id}/checkin`, { method: 'PUT', body: { note } }), onSuccess: () => { setNote(''); refresh(); } });
+  const shareCertificate = useMutation({
+    mutationFn: async (behaviorId: string) => {
+      const result = await api<{ url: string; filename: string }>(`/certificates/transformation/${behaviorId}/share-link`, { method: 'POST' });
+      await shareRemotePdf(result.url, result.filename, t('transformation.shareCertificate'));
+    },
+    onSuccess: () => success(),
+  });
   const saveArea = useMutation({ mutationFn: () => api(`/transformation/${id}`, { method: 'PATCH', body: { current_self: currentSelf, target_self: targetSelf, reason } }), onSuccess: () => { setEditing(false); refresh(); void qc.invalidateQueries({ queryKey: ['transformation'] }); } });
 
   if (detail.isLoading) return <Loading />;
@@ -177,19 +176,15 @@ export default function TransformationDetail() {
                 {nextMilestone ? ` · ${t('transformation.nextMilestone', { n: nextMilestone })}` : ''}
               </Text>
               {targetDays ? <ProgressBar value={current / targetDays} tone={achieved ? 'success' : 'info'} /> : null}
-              {behavior.reward_text ? (
-                <View className="flex-row items-center gap-2 rounded-md bg-surface-alt p-2.5">
-                  <Ionicons name="gift-outline" size={16} color={theme.gold} />
-                  <Text size="sm" style={{ flex: 1 }}>{t('transformation.rewardShow', { reward: behavior.reward_text })}</Text>
-                </View>
-              ) : null}
               {achieved && targetDays ? (
                 <Hero colors={['#0F766E', '#14B8A6']}>
                   <Text size="sm" weight="700" color="#FFFFFF">{t('transformation.goalAchievedTitle')}</Text>
                   <Text size="xs" color="#E6FFFB" style={{ marginTop: 2 }}>{t('transformation.goalAchievedBody', { target: targetDays })}</Text>
-                  {behavior.reward_text ? <Text size="sm" weight="600" color="#FEF3C7" style={{ marginTop: 6 }}>{t('transformation.rewardShow', { reward: behavior.reward_text })}</Text> : null}
                 </Hero>
               ) : null}
+              {(behavior.progress?.certificate_pct ?? 0) >= 90 ? (
+                <Button title={t('transformation.shareCertificate')} icon="share-social-outline" loading={shareCertificate.isPending && shareCertificate.variables === behavior.id} onPress={() => shareCertificate.mutate(behavior.id)} />
+              ) : targetDays ? <Text size="xs" muted>{t('transformation.certificateProgress', { pct: behavior.progress?.certificate_pct ?? 0 })}</Text> : null}
             </View>
           )}
 
@@ -208,12 +203,11 @@ export default function TransformationDetail() {
                 <View className="flex-1"><Button title={t('transformation.relapse')} variant="ghost" onPress={() => { setActiveRelapse(behavior.id); setActiveUrge(null); }} /></View>
               </Row>
               <Button
-                title={t('transformation.editGoalReward')}
+                title={t('transformation.editTarget')}
                 variant="ghost"
                 onPress={() => {
                   setEditingBehaviorId(isEditingBehavior ? null : behavior.id);
                   setEditTargetDays(targetDays ? String(targetDays) : '');
-                  setEditReward(behavior.reward_text ?? '');
                 }}
               />
               {isEditingBehavior && (
@@ -225,7 +219,6 @@ export default function TransformationDetail() {
                     ))}
                   </Row>
                   <Field label={t('transformation.targetDays')} value={editTargetDays} onChangeText={setEditTargetDays} keyboardType="number-pad" placeholder={t('transformation.targetDaysPlaceholder')} />
-                  <Field label={t('transformation.rewardLabel')} value={editReward} onChangeText={setEditReward} placeholder={t('transformation.rewardPlaceholder')} />
                   <Button title={t('common.save')} loading={patchBehavior.isPending} onPress={() => patchBehavior.mutate(behavior.id)} />
                 </View>
               )}
@@ -273,7 +266,6 @@ export default function TransformationDetail() {
             ))}
           </Row>
           <Field label={t('transformation.targetDays')} value={targetDaysInput} onChangeText={setTargetDaysInput} keyboardType="number-pad" placeholder={t('transformation.targetDaysPlaceholder')} />
-          <Field label={t('transformation.rewardLabel')} value={rewardInput} onChangeText={setRewardInput} placeholder={t('transformation.rewardPlaceholder')} />
         </View>
       )}
       <Text weight="700">{t('transformation.linkHabit')}</Text>
@@ -285,16 +277,14 @@ export default function TransformationDetail() {
     </Card>
 
     <SectionHeader title={t('transformation.checkin')} />
-    <Card className="gap-3"><Field label={t('transformation.currentScore')} value={score} onChangeText={setScore} keyboardType="number-pad" /><Field label={t('transformation.targetScore')} value={targetScore} onChangeText={setTargetScore} keyboardType="number-pad" /><Field label={t('transformation.note')} value={note} onChangeText={setNote} multiline /><Button title={t('transformation.saveCheckin')} disabled={!validScore(score) || !validScore(targetScore)} loading={checkin.isPending} onPress={() => checkin.mutate()} /></Card>
+    <Card className="gap-3"><Text size="sm" muted>{t('transformation.autoScoreHelp')}</Text><Field label={t('transformation.note')} value={note} onChangeText={setNote} multiline /><Button title={t('transformation.saveCheckin')} loading={checkin.isPending} onPress={() => checkin.mutate()} /></Card>
 
     <SectionHeader title={t('transformation.history')} />
     {area.checkins.length > 1 && <Card><ScoreChart values={[...area.checkins].reverse()} /></Card>}
     {area.checkins.map((item) => <Card key={item.id} className="gap-2"><Text weight="700">{item.week_start}</Text><Text size="sm" muted>{item.current_score} / {item.target_score}</Text><ProgressBar value={item.current_score / 10} /><Text size="sm">{item.note}</Text></Card>)}
-    <ErrorText message={addBehavior.error || patchBehavior.error || event.error || checkin.error || saveArea.error ? errorMessage(addBehavior.error ?? patchBehavior.error ?? event.error ?? checkin.error ?? saveArea.error, t) : null} />
+    <ErrorText message={addBehavior.error || patchBehavior.error || event.error || checkin.error || saveArea.error || shareCertificate.error ? errorMessage(addBehavior.error ?? patchBehavior.error ?? event.error ?? checkin.error ?? saveArea.error ?? shareCertificate.error, t) : null} />
   </Screen>;
 }
-const validScore = (value: string) => /^([1-9]|10)$/.test(value);
-
 function ScoreChart({ values }: { values: Checkin[] }) {
   const width = 300;
   const height = 110;

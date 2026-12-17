@@ -3,17 +3,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 
-const LINKS = [['/', 'Today'], ['/goals', 'Goals'], ['/finance', 'Finance']] as const;
+const LINKS = [['/today', 'Today'], ['/goals', 'Goals'], ['/finance', 'Finance']] as const;
 
 export function Nav() {
   const path = usePathname();
   const router = useRouter();
-  if (path === '/login') return null;
+  if (path === '/' || path === '/about' || path === '/how-it-works' || path === '/features' || path === '/login' || path === '/signup') return null;
   return (
-    <nav aria-label="Main">
-      <strong style={{ fontFamily: 'Playfair Display, serif', marginRight: 12 }}>MY LIFE OS</strong>
-      {LINKS.map(([href, label]) => <Link key={href} href={href} className={path === href ? 'active' : ''}>{label}</Link>)}
-      <button style={{ marginLeft: 'auto' }} onClick={async () => { await supabase.auth.signOut(); router.replace('/login'); }}>Sign out</button>
-    </nav>
+    <header className="app-header"><div className="app-header-inner"><Link href="/today" className="app-logo"><img src="/brand-icon.png" alt="" width="36" height="36"/><span>MY LIFE <b>OS</b></span></Link><nav className="app-navigation" aria-label="Dashboard navigation">{LINKS.map(([href,label])=><Link key={href} href={href} className={path===href?'active':''} aria-current={path===href?'page':undefined}>{label}</Link>)}</nav><div className="app-header-actions"><Link href="/" className="app-site-link">Website</Link><button type="button" onClick={async()=>{await supabase.auth.signOut();router.replace('/login')}}>Sign out</button></div></div></header>
   );
 }

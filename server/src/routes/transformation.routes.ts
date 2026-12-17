@@ -23,15 +23,13 @@ const behaviorBody = z.object({
   direction: z.enum(['build', 'quit']),
   habit_id: uuid.nullable().optional(),
   target_days: z.number().int().min(1).max(3650).nullable().optional(),
-  reward_text: z.string().trim().max(300).default(''),
 }).strict();
 const behaviorPatchBody = z.object({
   title: z.string().trim().min(2).max(100).optional(),
   target_days: z.number().int().min(1).max(3650).nullable().optional(),
-  reward_text: z.string().trim().max(300).optional(),
 }).strict();
 const eventBody = z.object({ kind: z.enum(['urge', 'relapse', 'success']), trigger_note: z.string().trim().max(1000).default('') }).strict();
-const checkinBody = z.object({ current_score: z.number().int().min(1).max(10), target_score: z.number().int().min(1).max(10), note: z.string().trim().max(1000).default('') }).strict();
+const checkinBody = z.object({ note: z.string().trim().max(1000).default('') }).strict();
 const must = <T>(result: { data: T | null; error: { message: string; code?: string } | null }): T => { if (result.error) throw dbFail(result.error); return result.data as T; };
 
 async function ownArea(req: any, id: string) {
@@ -63,12 +61,11 @@ transformationRouter.post('/transformation', validate(areaBody), asyncHandler(as
   created(res, row);
 }));
 
-// Active quit behaviors across all transformation areas (must come BEFORE /transformation/:id)
+// Active behaviors across all transformation areas, used by the daily check-in.
 transformationRouter.get('/transformation/quit-behaviors/active', asyncHandler(async (req, res) => {
   const behaviorsRes = await req.db!.from('transformation_behaviors')
     .select('*')
     .eq('user_id', req.userId!)
-    .eq('direction', 'quit')
     .order('created_at', { ascending: false });
   if (behaviorsRes.error && (behaviorsRes.error.code === 'PGRST205' || /transformation_behaviors/i.test(behaviorsRes.error.message))) {
     return ok(res, []);
@@ -89,17 +86,21 @@ transformationRouter.get('/transformation/quit-behaviors/active', asyncHandler(a
   ok(res, behaviors.map((b) => {
     const area = areasById.get(b.area_id);
     const bEvents = events.filter((e) => e.behavior_id === b.id);
+    const quit = b.direction === 'quit' ? quitProgress(b.started_on, bEvents, today, b.target_days) : null;
+    const doneToday = bEvents.some((e) => e.kind === 'success' && String(e.occurred_at).slice(0, 10) === today);
     return {
       id: b.id,
       area_id: b.area_id,
       area_title: area?.title ?? '',
       reason: area?.reason ?? '',
       title: b.title,
+      direction: b.direction,
       started_on: b.started_on,
       target_days: b.target_days ?? null,
       reward_text: b.reward_text ?? '',
       completed_at: b.completed_at ?? null,
-      progress: quitProgress(b.started_on, bEvents, today, b.target_days),
+      progress: quit ?? { current: bEvents.filter((e) => e.kind === 'success').length, best: 0, target_days: null, progress_pct: 0,
+        days_remaining: null, latest_milestone: null, next_milestone: null, goal_achieved: false, today_status: doneToday ? 'success' : null },
     };
   }));
 }));
@@ -153,7 +154,7 @@ transformationRouter.post('/transformation/:id/behaviors', validate(uuidParam, '
     ...req.body,
     area_id: req.params.id,
     user_id: req.userId,
-    ...(req.body.direction === 'build' ? { target_days: null, reward_text: '' } : {}),
+    ...(req.body.direction === 'build' ? { target_days: null } : {}),
   };
   const row = must<any>(await req.db!.from('transformation_behaviors').insert(payload).select().single());
   created(res, row);
@@ -191,7 +192,14 @@ transformationRouter.post('/transformation/behaviors/:id/events', validate(uuidP
 
 transformationRouter.put('/transformation/:id/checkin', validate(uuidParam, 'params'), validate(checkinBody), asyncHandler(async (req, res) => {
   await ownArea(req, req.params.id);
-  const week = weekStart(new Date().toISOString().slice(0, 10));
-  const row = must<any>(await req.db!.from('transformation_checkins').upsert({ ...req.body, user_id: req.userId, area_id: req.params.id, week_start: week }, { onConflict: 'user_id,area_id,week_start' }).select().single());
+  const today = new Date().toISOString().slice(0, 10);
+  const week = weekStart(today);
+  const behaviors = must<any[]>(await req.db!.from('transformation_behaviors').select('id').eq('area_id', req.params.id).eq('user_id', req.userId!));
+  const ids = behaviors.map((b) => b.id);
+  const events = ids.length ? must<any[]>(await req.db!.from('transformation_events').select('behavior_id,kind,occurred_at').eq('user_id', req.userId!).in('behavior_id', ids).gte('occurred_at', `${week}T00:00:00Z`)) : [];
+  const successfulDays = new Set(events.filter((e) => e.kind === 'success').map((e) => `${e.behavior_id}|${String(e.occurred_at).slice(0, 10)}`)).size;
+  const elapsedDays = Math.max(1, Math.min(7, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${week}T00:00:00Z`)) / 86400000) + 1));
+  const current_score = Math.max(1, Math.min(10, Math.round((successfulDays / Math.max(1, behaviors.length * elapsedDays)) * 10)));
+  const row = must<any>(await req.db!.from('transformation_checkins').upsert({ ...req.body, current_score, target_score: 10, user_id: req.userId, area_id: req.params.id, week_start: week }, { onConflict: 'user_id,area_id,week_start' }).select().single());
   ok(res, row);
 }));

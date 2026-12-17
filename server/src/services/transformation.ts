@@ -10,6 +10,7 @@ export interface QuitProgress {
   clean_checkins: number;
   target_days: number | null;
   progress_pct: number;
+  certificate_pct: number;
   days_remaining: number | null;
   latest_milestone: number | null;
   next_milestone: number | null;
@@ -53,7 +54,8 @@ export function quitProgress(
   const current = streak.current === 0 && todayStatus === 'success' ? 1 : streak.current;
   const best = Math.max(streak.best, current);
   const urges = events.filter((e) => e.kind === 'urge').length;
-  const cleanCheckins = events.filter((e) => e.kind === 'success').length;
+  const lastRelapse = events.filter((e) => e.kind === 'relapse').map((e) => e.occurred_at.slice(0, 10)).sort().at(-1) ?? startedOn;
+  const cleanCheckins = new Set(events.filter((e) => e.kind === 'success' && e.occurred_at.slice(0, 10) >= lastRelapse).map((e) => e.occurred_at.slice(0, 10))).size;
   const target = targetDays && targetDays > 0 ? targetDays : null;
 
   let latestMilestone: number | null = null;
@@ -71,6 +73,7 @@ export function quitProgress(
     clean_checkins: cleanCheckins,
     target_days: target,
     progress_pct: target ? Math.min(100, Math.round((current / target) * 100)) : 0,
+    certificate_pct: target ? Math.min(100, Math.round((cleanCheckins / target) * 100)) : 0,
     days_remaining: target ? Math.max(0, target - current) : null,
     latest_milestone: latestMilestone,
     next_milestone: nextMilestone,

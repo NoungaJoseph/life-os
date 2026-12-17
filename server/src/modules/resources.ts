@@ -56,7 +56,7 @@ export const resources: ResourceCfg[] = [
   { path: 'daily-schedules', table: 'daily_schedules', label: 'Daily plan', order: [['schedule_date', false]], dateCol: 'schedule_date', required: ['schedule_date'], upsertOn: ['schedule_date'],
     shape: { schedule_date: D, main_priority: T(200), support_priorities: z.array(S(200)).max(2), end_of_day_report: T() } },
   { path: 'calendar-events', table: 'calendar_events', label: 'Event', order: [['starts_at', true]], filters: ['kind'], dateCol: 'starts_at', dateIsTimestamp: true, required: ['title', 'starts_at'],
-    shape: { title: S(200), kind: E('event', 'meeting', 'follow_up', 'reminder'), starts_at: TS, ends_at: TS, location: T(200), notes: T(1000), life_area_id: U }, refs: { life_area_id: 'life_areas' } },
+    shape: { title: S(200), kind: E('event', 'meeting', 'follow_up', 'reminder', 'birthday'), starts_at: TS, ends_at: TS, location: T(200), notes: T(1000), life_area_id: U, recurrence_rule: E('yearly') }, refs: { life_area_id: 'life_areas' } },
   { path: 'work-responsibilities', table: 'work_responsibilities', label: 'Responsibility', order: [['created_at', false]], filters: ['status', 'frequency'], required: ['title'],
     shape: { title: S(200), description: T(1000), frequency: E('daily', 'weekly', 'monthly', 'ad_hoc'), status: E('active', 'paused', 'done') } },
 

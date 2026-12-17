@@ -8,7 +8,7 @@ import { DateField } from '../src/components/DateField';
 import { MoneyField } from '../src/components/MoneyField';
 import type { TFunction } from 'i18next';
 import { z } from 'zod';
-import { Button, Chip, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
+import { Button, Chip, Dropdown, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { errorMessage } from '../src/lib/errors';
 import { useGoalsOverview, useRefreshAll } from '../src/lib/hooks';
@@ -16,17 +16,21 @@ import { parseMoneyInput } from '../src/lib/moneyInput';
 import { LifeArea, Pillar } from '../src/lib/types';
 
 const TYPES = ['long_term', 'annual', 'quarterly', 'monthly', 'weekly', 'daily'] as const;
-const MEASURES = ['percentage', 'numeric', 'currency', 'milestones'] as const;
+const FREQUENCIES = ['daily', 'weekdays', 'weekly', 'monthly', 'custom'] as const;
+const DAYS: [number, string][] = [[1, 'mon'], [2, 'tue'], [3, 'wed'], [4, 'thu'], [5, 'fri'], [6, 'sat'], [0, 'sun']];
 
 const makeSchema = (t: TFunction) => z.object({
   title: z.string().trim().min(1, t('newGoal.errors.title')).max(200),
   description: z.string().trim().max(4000).optional(),
   goal_type: z.enum(TYPES),
   target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, t('newGoal.errors.date')).optional().or(z.literal('')),
-  measurement_type: z.enum(['percentage', 'numeric', 'currency', 'milestones']),
+  checkin_frequency: z.enum(FREQUENCIES),
+  checkin_days: z.array(z.number()).optional(),
   target_value: z.string().optional(),
+  checkin_value: z.string().optional(),
+  checkin_day_of_month: z.string().optional(),
   parent_goal_id: z.string().uuid().optional(),
-  pillar_id: z.string().uuid().optional(),
+  pillar_id: z.string().uuid(),
   life_area_id: z.string().uuid().optional(),
 });
 type Form = z.infer<ReturnType<typeof makeSchema>>;
@@ -42,30 +46,44 @@ export default function NewGoal() {
   const [error, setError] = useState<string | null>(null);
   const schema = useMemo(() => makeSchema(t), [t]);
   const { control, handleSubmit, setValue, watch } = useForm<Form>({
-    resolver: zodResolver(schema), defaultValues: { title: '', description: '', goal_type: 'monthly', target_date: '', measurement_type: 'percentage', target_value: '' },
+    resolver: zodResolver(schema), defaultValues: { title: '', description: '', goal_type: 'monthly', target_date: '', checkin_frequency: 'daily', checkin_days: [], target_value: '', checkin_value: '', checkin_day_of_month: '1' },
   });
+  const title = watch('title');
   const type = watch('goal_type');
-  const measure = watch('measurement_type');
+  const frequency = watch('checkin_frequency');
+  const checkinDays = watch('checkin_days') ?? [];
   const parent = watch('parent_goal_id');
   const pillar = watch('pillar_id');
   const area = watch('life_area_id');
+  const targetValue = watch('target_value') ?? '';
+  const checkinValue = watch('checkin_value') ?? '';
+  const checkinDayOfMonth = watch('checkin_day_of_month') ?? '1';
+  const linkedAreas = useMemo(() => {
+    if (!pillar) return areas.data ?? [];
+    return (areas.data ?? []).filter((a) => (a as LifeArea & { life_area_pillars?: { pillar_id: string }[] }).life_area_pillars?.some((link) => link.pillar_id === pillar));
+  }, [areas.data, pillar]);
+  const selectedPillar = (pillars.data ?? []).find((p) => p.id === pillar);
+  const selectedArea = (areas.data ?? []).find((a) => a.id === area);
+  const isFinancial = selectedPillar?.slug === 'financial-growth' || selectedArea?.slug === 'finance';
 
   const create = useMutation({
     mutationFn: (f: Form) => {
-      const needsTarget = f.measurement_type === 'numeric' || f.measurement_type === 'currency';
-      const parsedTarget = needsTarget ? parseMoneyInput(f.target_value ?? '') : NaN;
       return api<{ id: string }>('/goals', {
         method: 'POST',
         body: {
           title: f.title,
           goal_type: f.goal_type,
           status: 'active',
-          measurement_type: f.measurement_type,
+          measurement_type: isFinancial ? 'currency' : 'percentage',
+          ...(isFinancial ? { target_value: parseMoneyInput(f.target_value ?? '') } : {}),
+          ...(isFinancial ? { checkin_value: parseMoneyInput(f.checkin_value ?? '') } : {}),
+          ...(f.checkin_frequency === 'monthly' ? { checkin_day_of_month: Number(f.checkin_day_of_month ?? '1') } : {}),
+          checkin_frequency: f.checkin_frequency,
+          ...(f.checkin_days?.length ? { checkin_days: f.checkin_days } : {}),
           ...(f.description ? { description: f.description } : {}),
           ...(f.target_date ? { target_date: f.target_date } : {}),
-          ...(needsTarget && parsedTarget > 0 ? { target_value: parsedTarget } : {}),
           ...(f.parent_goal_id ? { parent_goal_id: f.parent_goal_id } : {}),
-          ...(f.pillar_id ? { pillar_id: f.pillar_id } : {}),
+          pillar_id: f.pillar_id,
           ...(f.life_area_id ? { life_area_id: f.life_area_id } : {}),
         },
       });
@@ -80,7 +98,9 @@ export default function NewGoal() {
   });
 
   const submit = handleSubmit((f) => {
-    if ((f.measurement_type === 'numeric' || f.measurement_type === 'currency') && !(parseMoneyInput(f.target_value ?? '') > 0)) return setError(t('newGoal.errors.target'));
+    if ((f.checkin_frequency === 'weekly' || f.checkin_frequency === 'custom') && !f.checkin_days?.length) return setError(t('newGoal.errors.pickDay'));
+    if (isFinancial && !(parseMoneyInput(f.target_value ?? '') > 0)) return setError(t('newGoal.errors.target'));
+    if (isFinancial && !(parseMoneyInput(f.checkin_value ?? '') > 0)) return setError(t('newGoal.errors.contribution'));
     setError(null);
     create.mutate(f);
   });
@@ -93,43 +113,33 @@ export default function NewGoal() {
       <Controller control={control} name="title" render={({ field, fieldState }) => (
         <Field label={t('newGoal.goal')} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} placeholder={t('newGoal.goalPlaceholder')} autoFocus />
       )} />
-      <Text size="sm" weight="600">{t('newGoal.level')}</Text>
-      <Row>{TYPES.map((v) => <Chip key={v} label={t(`newGoal.types.${v}`)} selected={type === v} onPress={() => { setValue('goal_type', v); setValue('parent_goal_id', undefined); }} />)}</Row>
-      <Text size="sm" weight="600">{t('newGoal.measure')}</Text>
-      <Row>{MEASURES.map((v) => <Chip key={v} label={t(`newGoal.measures.${v}`)} selected={measure === v} onPress={() => setValue('measurement_type', v)} />)}</Row>
-      {(measure === 'numeric' || measure === 'currency') && (
-        <Controller control={control} name="target_value" render={({ field }) => (
-          measure === 'currency' ? (
-            <MoneyField allowDecimal label={t('newGoal.targetAmount')} value={field.value ?? ''} onChangeText={field.onChange} />
-          ) : (
-            <Field label={t('newGoal.targetNumber')} keyboardType="numeric" value={field.value ?? ''} onChangeText={field.onChange} />
-          )
-        )} />
+      {title.trim() ? <Dropdown label={t('newGoal.aspect')} placeholder={t('newGoal.chooseAspect')} value={pillar}
+        options={(pillars.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+        onChange={(v) => { setValue('pillar_id', v); setValue('life_area_id', undefined); setValue('target_value', ''); }} /> : null}
+      {pillar && linkedAreas.length > 0 ? <Dropdown label={t('newGoal.area')} placeholder={t('newGoal.chooseArea')} value={area}
+        options={linkedAreas.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => setValue('life_area_id', v)} /> : null}
+      {pillar ? <Dropdown label={t('newGoal.level')} placeholder={t('newGoal.chooseLevel')} value={type}
+        options={TYPES.map((v) => ({ value: v, label: t(`newGoal.types.${v}`) }))}
+        onChange={(v) => { setValue('goal_type', v); setValue('parent_goal_id', undefined); }} /> : null}
+      {isFinancial ? <MoneyField allowDecimal label={t('newGoal.targetAmount')} value={targetValue} onChangeText={(v) => setValue('target_value', v)} /> : null}
+      {isFinancial ? <MoneyField allowDecimal label={t('newGoal.contributionAmount')} value={checkinValue} onChangeText={(v) => setValue('checkin_value', v)} /> : null}
+      {pillar ? <><Text size="xs" muted>{t('newGoal.followupHelp')}</Text><Dropdown label={t('newGoal.followupSchedule')} placeholder={t('newGoal.chooseSchedule')} value={frequency}
+        options={FREQUENCIES.map((v) => ({ value: v, label: t(`newGoal.frequency.${v}`) }))}
+        onChange={(v) => { setValue('checkin_frequency', v); setValue('checkin_days', []); }} /></> : null}
+      {(frequency === 'weekly' || frequency === 'custom') && (
+        <Row>{DAYS.map(([d, label]) => <Chip key={d} label={t(`newHabit.days.${label}`)} selected={checkinDays.includes(d)} onPress={() => setValue('checkin_days', frequency === 'weekly' ? [d] : checkinDays.includes(d) ? checkinDays.filter((x) => x !== d) : [...checkinDays, d])} />)}</Row>
       )}
-      <Controller control={control} name="target_date" render={({ field, fieldState }) => (
+      {frequency === 'monthly' ? <Dropdown label={t('newGoal.monthlyDay')} placeholder={t('newGoal.chooseMonthlyDay')} value={checkinDayOfMonth}
+        options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: t('newGoal.dayOfMonth', { day: i + 1 }) }))}
+        onChange={(v) => setValue('checkin_day_of_month', v)} /> : null}
+      {pillar ? <Controller control={control} name="target_date" render={({ field, fieldState }) => (
         <DateField label={t('newGoal.targetDate')} value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
-      )} />
-      {parents.length > 0 && (
-        <>
-          <Text size="sm" weight="600">{t('newGoal.parent')}</Text>
-          <Row>{parents.slice(0, 12).map((g) => <Chip key={g.id} label={g.title.length > 28 ? `${g.title.slice(0, 27)}…` : g.title} selected={parent === g.id} onPress={() => setValue('parent_goal_id', parent === g.id ? undefined : g.id)} />)}</Row>
-        </>
-      )}
-      {(pillars.data ?? []).length > 0 && (
-        <>
-          <Text size="sm" weight="600">{t('newGoal.pillar')}</Text>
-          <Row>{(pillars.data ?? []).map((p) => <Chip key={p.id} label={p.name} selected={pillar === p.id} onPress={() => setValue('pillar_id', pillar === p.id ? undefined : p.id)} />)}</Row>
-        </>
-      )}
-      {(areas.data ?? []).length > 0 && (
-        <>
-          <Text size="sm" weight="600">{t('newGoal.area')}</Text>
-          <Row>{(areas.data ?? []).map((a) => <Chip key={a.id} label={a.name} selected={area === a.id} onPress={() => setValue('life_area_id', area === a.id ? undefined : a.id)} />)}</Row>
-        </>
-      )}
-      <Controller control={control} name="description" render={({ field }) => <Field label={t('newGoal.why')} multiline value={field.value ?? ''} onChangeText={field.onChange} />} />
+      )} /> : null}
+      {pillar && parents.length > 0 ? <Dropdown label={t('newGoal.parent')} placeholder={t('newGoal.chooseParent')} value={parent}
+        options={parents.slice(0, 20).map((g) => ({ value: g.id, label: g.title }))} onChange={(v) => setValue('parent_goal_id', v)} /> : null}
+      {pillar ? <Controller control={control} name="description" render={({ field }) => <Field label={t('newGoal.why')} multiline value={field.value ?? ''} onChangeText={field.onChange} />} /> : null}
       <ErrorText message={error} />
-      <Button title={t('newGoal.create')} loading={create.isPending} onPress={() => void submit()} />
+      {pillar ? <Button title={t('newGoal.create')} loading={create.isPending} onPress={() => void submit()} /> : null}
     </Screen>
   );
 }

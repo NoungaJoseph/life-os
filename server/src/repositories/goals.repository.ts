@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, notFound } from '../utils/errors';
 import { toRange } from '../utils/pagination';
 import { assertOwned } from '../utils/ownership';
+import { createGoalFollowups } from '../services/goal-followups';
 
 export interface GoalFilters {
   goal_type?: string;
@@ -33,6 +34,7 @@ export const goalsRepository = {
     await assertOwned(db, 'goals', goal.parent_goal_id as string | undefined, userId, 'Parent goal');
     const { data, error } = await db.from('goals').insert({ ...goal, user_id: userId }).select().single();
     if (error) throw new AppError(error.code === '23503' ? 400 : 500, 'DB_ERROR', error.message);
+    await createGoalFollowups(db, userId, data);
     return data;
   },
 

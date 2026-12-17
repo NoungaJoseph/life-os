@@ -6,6 +6,8 @@ import { savingsFr } from './ns/savings';
 
 type Deep<T> = { [K in keyof T]: T[K] extends string ? string : Deep<T[K]> };
 const base: Deep<BaseCatalog> = {
+  goalReminder: { title: 'Un engagement envers vous-même est prévu aujourd’hui', body: 'Votre action guidée pour « {{goal}} » est prévue aujourd’hui. Ouvrez votre suivi quand vous êtes prêt.', financialTitle: 'Votre contribution prévue est due aujourd’hui', financialBody: 'Vous aviez prévu de contribuer {{amount}} pour « {{goal}} ». Ouvrez My Life OS pour confirmer.' },
+  areaDetail: { title: 'Domaine de vie', notFound: 'Ce domaine de vie est introuvable.', currentProgress: 'Progression actuelle', scoreHelp: 'Basé sur les objectifs actifs et les routines associées. Le suivi le rend plus utile.', activeGoals: 'Objectifs actifs', noGoals: 'Aucun objectif actif dans ce domaine', habits: 'Habitudes et routines', noHabits: 'Aucune habitude liée à ce domaine.', addGoal: 'Fixer un objectif', addHabit: 'Créer une habitude' },
   common: {
     appName: 'MY LIFE OS', tagline: 'Concevez votre vie. Atteignez vos objectifs. Devenez meilleur.',
     continue: 'Continuer', back: 'Retour', cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer', retry: 'Réessayer', next: 'Suivant', skip: 'Passer', done: 'Terminé', gotIt: 'Compris',
@@ -91,6 +93,9 @@ const base: Deep<BaseCatalog> = {
     invite: 'Inviter des membres', copyCode: 'Partagez ce code : {{code}}', progress: 'Progression des membres', schedule: 'Mon calendrier de contributions', saved: '{{amount}} FCFA épargnés', hidden: 'Montant exact masqué', contribute: 'Payer cette contribution', catchUp: 'Rattraper', nudge: 'Envoyer un rappel', nudged: 'Rappel envoyé', due: 'À payer', paid: 'Payée', late: 'Payée en retard', missed: 'Manquée', endHint: 'Toute votre épargne sera débloquée le {{date}}.', details: 'Détails du groupe', noChat: 'Pas de discussion de groupe : seulement les progrès et des rappels bienveillants.',
   },
   transformation: {
+    shareCertificate: 'Partager le certificat de réussite', certificateProgress: 'Le certificat est débloqué à 90 %. Progression actuelle : {{pct}} %.', editTarget: 'Modifier la cible',
+    setupHelp: 'Configurez-la en 2 étapes : choisissez le changement souhaité, puis ajoutez de petits comportements à cocher chaque jour. Ils apparaissent aussi dans votre bilan quotidien de 22 h.',
+    autoScoreHelp: 'Cochez vos comportements accomplis. L’application calcule votre progression hebdomadaire à partir de ces validations.',
     title: 'Transformation personnelle', subtitle: 'Observez vos progrès avec bienveillance et discrétion', add: 'Ajouter un domaine', empty: 'Commencez par un changement qui compte pour vous.', category: 'Domaine de vie', name: 'Sur quoi aimeriez-vous avancer ?', current: 'Qui je suis aujourd’hui', target: 'Qui je souhaite devenir', reason: 'Pourquoi cela compte pour moi', save: 'Enregistrer mon domaine', create: 'Créer le domaine', behavior: 'Un comportement concret', build: 'À développer', quit: 'À laisser derrière moi', addBehavior: 'Ajouter le comportement', behaviors: 'Mes comportements', checkin: 'Bilan de la semaine', currentScore: 'Où j’en suis aujourd’hui (1 à 10)', targetScore: 'Où je souhaite arriver (1 à 10)', note: 'Qu’est-ce qui a changé cette semaine ?', saveCheckin: 'Enregistrer le bilan', history: 'Mon évolution', days: '{{count}} jours', best: 'Meilleure série : {{count}} jours', urges: 'J’ai eu une envie', relapse: 'J’ai fait un écart', success: 'J’ai tenu bon', trigger: 'Qu’est-ce qui a déclenché cela ? (facultatif)', breathe: 'Respirez. Faites une pause de 60 secondes, puis rappelez-vous pourquoi cela compte pour vous.', noShame: 'Un écart n’efface pas vos progrès. Vous pouvez reprendre aujourd’hui.', record: 'Noter en privé', linked: 'Vous pourrez relier un objectif ou une habitude plus tard', linkGoal: 'Relier un objectif (facultatif)', linkHabit: 'Relier une habitude (facultatif)', none: 'Aucun',
     targetDays: 'Objectif cible (jours)', targetDaysPlaceholder: 'ex. 30, 90',
     rewardLabel: 'Récompense une fois atteint (facultatif)', rewardPlaceholder: 'ex. Dîner spécial, m’offrir un cadeau',
@@ -117,6 +122,7 @@ const base: Deep<BaseCatalog> = {
     signedOut: 'Appareil déconnecté.', changePin: 'Changer le code PIN',
   },
   eveningCheckin: {
+    transformationFollowupTitle: 'Transformation personnelle', transformationFollowupHint: 'Cochez les comportements accomplis aujourd’hui. Votre progression est calculée automatiquement.', transformationComplete: 'Je l’ai fait aujourd’hui', transformationDone: 'Fait aujourd’hui',
     eyebrow: 'BILAN DU SOIR', title: 'Bilan du soir', subtitle: '{{date}} · Coucher avant 23 h 00', step: 'Étape {{current}} sur {{total}}',
     popupEyebrow: 'BILAN DE 22 H', popupTitle: 'L’heure de votre bilan quotidien',
     popupCountdown: 'Il reste {{minutes}} min avant votre coucher à 23 h 00. Faisons le point sur vos habitudes, objectifs, dépenses et revenus.',
@@ -126,7 +132,7 @@ const base: Deep<BaseCatalog> = {
     steps: { habits: 'Habitudes du jour', goals: 'Objectifs et tâches', expenses: 'Dépenses', income: 'Nouveaux revenus', reflect: 'Réflexion' },
     qHabits: 'Quelles habitudes du jour avez-vous accomplies ?', habitsCount: '{{done}} sur {{total}} accomplies',
     noHabits: 'Aucune habitude prévue aujourd’hui.', habitDone: 'Fait', habitPending: 'À faire',
-    qGoals: 'Avez-vous avancé sur vos objectifs et tâches aujourd’hui ?', openTasks: 'Tâches ouvertes du jour', noOpenTasks: 'Toutes les tâches du jour sont terminées.',
+    qGoals: 'Avez-vous avancé sur vos objectifs et tâches aujourd’hui ?', guidedFollowups: 'Votre suivi guidé', noFollowups: "Aucune question d’objectif n’est prévue aujourd’hui.", overdueFollowup: 'Manqué — répondre maintenant', followupAnswers: { yes: 'Oui', no: 'Non', not_applicable: 'Sans objet', prefer_not: 'Je préfère ne pas répondre' }, openTasks: 'Tâches ouvertes du jour', noOpenTasks: 'Toutes les tâches du jour sont terminées.',
     activeGoals: 'Objectifs actifs', noActiveGoals: 'Aucun objectif actif pour le moment.', updateValue: 'Mettre à jour la valeur',
     saveGoal: 'Enregistrer', markGoalDone: 'Marquer terminé', goalSaved: 'Progression enregistrée',
     qExpenses: 'Combien avez-vous dépensé aujourd’hui ?', spentToday: 'Total dépensé aujourd’hui', noExpensesToday: 'Aucune dépense enregistrée aujourd’hui.',

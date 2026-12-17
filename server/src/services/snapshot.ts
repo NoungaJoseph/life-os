@@ -32,7 +32,7 @@ export async function loadSnapshot(db: SupabaseClient, userId: string) {
   const since = addDays(today, -60);
   const sinceIso = `${since}T00:00:00Z`;
 
-  const [tasks, habits, completions, goals, pillars, areaPillars, transformationAreas, transformationCheckins] = await Promise.all([
+  const [tasks, habits, completions, goals, pillars, areaPillars, transformationAreas, transformationCheckins, incomes, expenses, debtPayments] = await Promise.all([
     must<TaskRow[]>(db.from('tasks').select('id,title,priority,due_date,completed_at,created_at,life_area_id,goal_id')
       .eq('user_id', userId).or(`completed_at.is.null,completed_at.gte.${sinceIso}`).limit(2000)),
     must<HabitRow[]>(db.from('habits').select('id,name,frequency,days_of_week,target_per_period,start_date,paused_at,archived_at,life_area_id')
@@ -40,10 +40,13 @@ export async function loadSnapshot(db: SupabaseClient, userId: string) {
     must<CompletionRow[]>(db.from('habit_completions').select('habit_id,completed_on')
       .eq('user_id', userId).gte('completed_on', addDays(today, -120)).limit(5000)),
     must<GoalRow[]>(db.from('goals').select('*').eq('user_id', userId).not('status', 'in', '(abandoned)')),
-    must<PillarRow[]>(db.from('life_pillars').select('id,name').order('sort_order')),
+    must<PillarRow[]>(db.from('life_pillars').select('id,name,slug').order('sort_order')),
     must<AreaPillar[]>(db.from('life_area_pillars').select('life_area_id,pillar_id')),
     optional<Array<{ id: string }>>(db.from('transformation_areas').select('id').eq('user_id', userId).limit(100), []),
     optional<Array<{ area_id: string; current_score: number; week_start: string }>>(db.from('transformation_checkins').select('area_id,current_score,week_start').eq('user_id', userId).order('week_start', { ascending: false }).limit(200), []),
+    optional<Array<{ id: string }>>(db.from('income_records').select('id').eq('user_id', userId).gte('received_on', addDays(today, -13)).lte('received_on', today).limit(1000), []),
+    optional<Array<{ id: string }>>(db.from('expense_records').select('id').eq('user_id', userId).gte('spent_on', addDays(today, -13)).lte('spent_on', today).limit(1000), []),
+    optional<Array<{ id: string }>>(db.from('debt_payments').select('id').eq('user_id', userId).gte('paid_on', addDays(today, -13)).lte('paid_on', today).limit(1000), []),
   ]);
   const goalIds = goals.map((g) => g.id);
   const milestones = goalIds.length
@@ -74,7 +77,10 @@ export async function loadSnapshot(db: SupabaseClient, userId: string) {
   for (const h of habits) statsById[h.id] = habitStats(h, completions, today);
 
   const behavior = taskBehavior(tasks, today, tz);
-  const balance = lifeBalance(tasks, habits, completions, areaPillars, pillars, today, tz);
+  const financialPillar = pillars.find((p: any) => p.slug === 'financial-growth' || p.name === 'Financial Growth') ?? pillars.find((p) => /financ/i.test(p.name));
+  const financeActions = incomes.length + expenses.length + debtPayments.length;
+  const balance = lifeBalance(tasks, habits, completions, areaPillars, pillars, today, tz, 14,
+    financialPillar && financeActions ? { [financialPillar.id]: financeActions } : {});
 
   // Momentum: last-7-day habit consistency, task completion rate, share of dated goals on track
   let due7 = 0, hit7 = 0;

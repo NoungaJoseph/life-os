@@ -48,12 +48,29 @@ export function mountResource(router: Router, cfg: ResourceCfg) {
     let q = req.db!.from(cfg.table).select('*', { count: 'exact' });
     q = cfg.includeBuiltIn ? q.or(`user_id.is.null,user_id.eq.${req.userId}`) : q.eq('user_id', req.userId!);
     for (const f of cfg.filters ?? []) if ((req.query as any)[f] !== undefined) q = q.eq(f, asFilter((req.query as any)[f]));
-    if (cfg.dateCol && from) q = q.gte(cfg.dateCol, cfg.dateIsTimestamp ? `${from}T00:00:00Z` : from);
-    if (cfg.dateCol && to) q = q.lte(cfg.dateCol, cfg.dateIsTimestamp ? `${to}T23:59:59Z` : to);
+    if (cfg.table === 'calendar_events' && (from || to)) {
+      const bounds = [from ? `starts_at.gte.${from}T00:00:00Z` : '', to ? `starts_at.lte.${to}T23:59:59Z` : ''].filter(Boolean);
+      q = q.or(`${bounds.length > 1 ? `and(${bounds.join(',')})` : bounds[0]},recurrence_rule.eq.yearly`);
+    } else {
+      if (cfg.dateCol && from) q = q.gte(cfg.dateCol, cfg.dateIsTimestamp ? `${from}T00:00:00Z` : from);
+      if (cfg.dateCol && to) q = q.lte(cfg.dateCol, cfg.dateIsTimestamp ? `${to}T23:59:59Z` : to);
+    }
     for (const [col, asc] of cfg.order) q = q.order(col, { ascending: asc });
     const { data, error, count } = await q.range(a, b);
     if (error) throw dbFail(error);
-    ok(res, data, { page, pageSize, total: count ?? 0 });
+    let rows = data;
+    if (cfg.table === 'calendar_events') {
+      const now = new Date();
+      rows = (data ?? []).map((row: any) => {
+        if (row.recurrence_rule !== 'yearly') return row;
+        const next = new Date(row.starts_at);
+        while (next.getTime() < now.getTime()) next.setUTCFullYear(next.getUTCFullYear() + 1);
+        const duration = row.ends_at ? new Date(row.ends_at).getTime() - new Date(row.starts_at).getTime() : null;
+        return { ...row, starts_at: next.toISOString(), ends_at: duration === null ? row.ends_at : new Date(next.getTime() + duration).toISOString() };
+      }).filter((row: any) => (!from || row.starts_at >= `${from}T00:00:00`) && (!to || row.starts_at <= `${to}T23:59:59`))
+        .sort((x: any, y: any) => String(x.starts_at).localeCompare(String(y.starts_at)));
+    }
+    ok(res, rows, { page, pageSize, total: count ?? 0 });
   }));
 
   router.post(base, validate(createSchema), asyncHandler(async (req, res) => {

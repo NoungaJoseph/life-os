@@ -5,6 +5,7 @@ import { AppError, notFound } from '../utils/errors';
 import { assertOwned } from '../utils/ownership';
 import { toRange } from '../utils/pagination';
 import { created, ok } from '../utils/response';
+import { latestGoalDueDate } from '../services/goal-followups';
 import {
   createHabitSchema, createJournalSchema, createMilestoneSchema, createTaskSchema, habitDayParams, listJournalQuery, listTasksQuery,
   milestoneParams, updateGoalSchema, updateHabitSchema, updateMilestoneSchema, updateTaskSchema, uuidParam,
@@ -12,6 +13,50 @@ import {
 
 export const plannerRouter = Router();
 const db500 = (m: string) => new AppError(500, 'DB_ERROR', m);
+
+plannerRouter.get('/goal-followups/today', asyncHandler(async (req, res) => {
+  const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : new Date().toISOString().slice(0, 10);
+  const { data: goals, error: ge } = await req.db!.from('goals').select('id,title,checkin_frequency,checkin_days,checkin_day_of_month').eq('user_id', req.userId!).eq('status', 'active');
+  if (ge) throw db500(ge.message);
+  const due = (goals ?? []).map((g: any) => ({ ...g, due_date: latestGoalDueDate(g, date) }));
+  if (!due.length) return ok(res, []);
+  const ids = due.map((g: any) => g.id);
+  const [{ data: questions, error: qe }, { data: answers, error: ae }] = await Promise.all([
+    req.db!.from('goal_checkin_questions').select('id,goal_id,prompt,sort_order').eq('user_id', req.userId!).eq('is_active', true).in('goal_id', ids).order('sort_order'),
+    req.db!.from('goal_checkins').select('question_id,checkin_date,answer').eq('user_id', req.userId!).gte('checkin_date', [...due].sort((a: any, b: any) => a.due_date.localeCompare(b.due_date))[0]?.due_date ?? date).lte('checkin_date', date).in('goal_id', ids),
+  ]);
+  if (qe || ae) throw db500((qe ?? ae)!.message);
+  const answerMap = new Map((answers ?? []).map((a: any) => [`${a.question_id}|${a.checkin_date}`, a.answer]));
+  const goalMap = new Map(due.map((g: any) => [g.id, g]));
+  ok(res, (questions ?? []).map((q: any) => {
+    const goal: any = goalMap.get(q.goal_id);
+    const dueDate = goal?.due_date ?? date;
+    return { ...q, goal_title: goal?.title, checkin_date: dueDate, overdue: dueDate < date, answer: answerMap.get(`${q.id}|${dueDate}`) ?? null };
+  }).filter((q: any) => !q.answer || q.checkin_date === date));
+}));
+
+plannerRouter.put('/goal-followups/:id/:date', validate(habitDayParams, 'params'), asyncHandler(async (req, res) => {
+  const answer = req.body?.answer;
+  if (!['yes', 'no', 'not_applicable', 'prefer_not'].includes(answer)) throw new AppError(400, 'BAD_REQUEST', 'Invalid answer');
+  const { data: question, error: qe } = await req.db!.from('goal_checkin_questions').select('id,goal_id').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+  if (qe) throw db500(qe.message);
+  if (!question) throw notFound('Follow-up question not found');
+  const { data, error } = await req.db!.from('goal_checkins').upsert({ user_id: req.userId!, goal_id: question.goal_id, question_id: question.id, checkin_date: req.params.date, answer }, { onConflict: 'question_id,checkin_date' }).select().single();
+  if (error) throw db500(error.message);
+  const { data: history, error: he } = await req.db!.from('goal_checkins').select('answer').eq('user_id', req.userId!).eq('goal_id', question.goal_id).in('answer', ['yes','no']);
+  if (he) throw db500(he.message);
+  const applicable = history ?? [];
+  const pct = applicable.length ? Math.round(applicable.filter((x: any) => x.answer === 'yes').length / applicable.length * 100) : 0;
+  const { data: trackedGoal, error: tge } = await req.db!.from('goals').select('measurement_type,target_value,checkin_value').eq('id', question.goal_id).eq('user_id', req.userId!).single();
+  if (tge) throw db500(tge.message);
+  const yesCount = applicable.filter((x: any) => x.answer === 'yes').length;
+  const guidedValue = trackedGoal.measurement_type === 'currency' && Number(trackedGoal.checkin_value) > 0
+    ? Math.min(Number(trackedGoal.target_value ?? Number.MAX_SAFE_INTEGER), yesCount * Number(trackedGoal.checkin_value))
+    : pct;
+  const { error: ue } = await req.db!.from('goals').update({ current_value: guidedValue }).eq('id', question.goal_id).eq('user_id', req.userId!);
+  if (ue) throw db500(ue.message);
+  ok(res, data);
+}));
 
 // ---------------- Tasks ----------------
 plannerRouter.get('/tasks', validate(listTasksQuery, 'query'), asyncHandler(async (req, res) => {
@@ -37,11 +82,26 @@ plannerRouter.post('/tasks', validate(createTaskSchema), asyncHandler(async (req
 
 plannerRouter.patch('/tasks/:id', validate(uuidParam, 'params'), validate(updateTaskSchema), asyncHandler(async (req, res) => {
   const { completed, ...patch } = req.body as { completed?: boolean } & Record<string, unknown>;
+  const originalResult = await req.db!.from('tasks').select('*').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+  if (originalResult.error) throw db500(originalResult.error.message);
+  if (!originalResult.data) throw notFound('Task not found');
+  const original = originalResult.data as any;
   await assertOwned(req.db!, 'goals', patch.goal_id as string | undefined, req.userId!, 'Goal');
   if (completed !== undefined) patch.completed_at = completed ? new Date().toISOString() : null;
   const { data, error } = await req.db!.from('tasks').update(patch).eq('id', req.params.id).eq('user_id', req.userId!).select().maybeSingle();
   if (error) throw db500(error.message);
   if (!data) throw notFound('Task not found');
+  if (completed === true && !original.completed_at && original.recurrence_rule && original.due_date) {
+    const due = new Date(`${original.due_date}T00:00:00Z`);
+    if (original.recurrence_rule === 'weekly') due.setUTCDate(due.getUTCDate() + 7);
+    else due.setUTCMonth(due.getUTCMonth() + 1);
+    const nextDue = due.toISOString().slice(0, 10);
+    const existing = await req.db!.from('tasks').select('id').eq('user_id', req.userId!).eq('title', original.title).eq('due_date', nextDue).eq('recurrence_rule', original.recurrence_rule).maybeSingle();
+    if (!existing.error && !existing.data) {
+      await req.db!.from('tasks').insert({ user_id: req.userId!, title: original.title, notes: original.notes, priority: original.priority,
+        due_date: nextDue, goal_id: original.goal_id, life_area_id: original.life_area_id, recurrence_rule: original.recurrence_rule });
+    }
+  }
   ok(res, data);
 }));
 
@@ -98,6 +158,11 @@ plannerRouter.delete('/habits/:id/completions/:date', validate(habitDayParams, '
 // ---------------- Goal updates, milestones ----------------
 plannerRouter.patch('/goals/:id', validate(uuidParam, 'params'), validate(updateGoalSchema), asyncHandler(async (req, res) => {
   const patch = { ...req.body } as Record<string, unknown>;
+  if (patch.current_value !== undefined) {
+    const { data: existing, error: existingError } = await req.db!.from('goals').select('checkin_frequency').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+    if (existingError) throw db500(existingError.message);
+    if (existing?.checkin_frequency) throw new AppError(400, 'GUIDED_PROGRESS', 'Progress is calculated from guided check-ins');
+  }
   if (patch.parent_goal_id === req.params.id) throw new AppError(400, 'BAD_REQUEST', 'A goal cannot be its own parent');
   await assertOwned(req.db!, 'goals', patch.parent_goal_id as string | undefined, req.userId!, 'Parent goal');
   if (patch.status === 'completed') patch.completed_at = new Date().toISOString();

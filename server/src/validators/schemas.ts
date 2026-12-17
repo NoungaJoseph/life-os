@@ -7,6 +7,7 @@ const priority = z.enum(['low', 'medium', 'high']);
 const goalType = z.enum(['long_term', 'annual', 'quarterly', 'monthly', 'weekly', 'daily']);
 const goalStatus = z.enum(['not_started', 'active', 'paused', 'completed', 'abandoned']);
 const measurement = z.enum(['percentage', 'numeric', 'currency', 'time', 'frequency', 'milestones']);
+const checkinFrequency = z.enum(['daily', 'weekdays', 'weekly', 'monthly', 'custom']);
 
 export const uuidParam = z.object({ id: uuid });
 export const habitDayParams = z.object({ id: uuid, date: isoDate });
@@ -48,10 +49,13 @@ const goalFields = {
   parent_goal_id: uuid, pillar_id: uuid, life_area_id: uuid,
   start_date: isoDate, target_date: isoDate,
   measurement_type: measurement, target_value: z.number().min(0), current_value: z.number().min(0), unit: z.string().max(30),
+  checkin_frequency: checkinFrequency, checkin_days: z.array(z.number().int().min(0).max(6)).max(7),
+  checkin_value: z.number().positive(),
+  checkin_day_of_month: z.number().int().min(1).max(28),
 };
 export const createGoalSchema = z.object({ ...goalFields, current_value: goalFields.current_value.optional() })
   .partial({ description: true, success_criteria: true, notes: true, priority: true, status: true, parent_goal_id: true, pillar_id: true,
-    life_area_id: true, start_date: true, target_date: true, measurement_type: true, target_value: true, unit: true })
+    life_area_id: true, start_date: true, target_date: true, measurement_type: true, target_value: true, unit: true, checkin_frequency: true, checkin_days: true, checkin_value: true, checkin_day_of_month: true })
   .strict()
   .refine((g) => !g.start_date || !g.target_date || g.target_date >= g.start_date, { message: 'Target date must be after start date', path: ['target_date'] });
 
@@ -62,6 +66,9 @@ export const updateGoalSchema = z.object({
   parent_goal_id: nullable(uuid), pillar_id: nullable(uuid), life_area_id: nullable(uuid),
   start_date: nullable(isoDate), target_date: nullable(isoDate), measurement_type: measurement.optional(),
   target_value: nullable(goalFields.target_value), current_value: goalFields.current_value.optional(), unit: nullable(goalFields.unit),
+  checkin_frequency: checkinFrequency.optional(), checkin_days: nullable(goalFields.checkin_days),
+  checkin_value: nullable(goalFields.checkin_value),
+  checkin_day_of_month: nullable(goalFields.checkin_day_of_month),
 }).strict();
 
 export const listGoalsQuery = z.object({
@@ -80,11 +87,11 @@ export const updateMilestoneSchema = z.object({
 // ---- tasks
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1).max(200), notes: z.string().trim().max(4000).optional(), priority: priority.optional(),
-  due_date: isoDate.optional(), goal_id: uuid.optional(), life_area_id: uuid.optional(),
+  due_date: isoDate.optional(), goal_id: uuid.optional(), life_area_id: uuid.optional(), recurrence_rule: z.enum(['weekly', 'monthly']).optional(),
 }).strict();
 export const updateTaskSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(), notes: nullable(z.string().trim().max(4000)), priority: priority.optional(),
-  due_date: nullable(isoDate), goal_id: nullable(uuid), life_area_id: nullable(uuid), completed: z.boolean().optional(),
+  due_date: nullable(isoDate), goal_id: nullable(uuid), life_area_id: nullable(uuid), recurrence_rule: nullable(z.enum(['weekly', 'monthly'])), completed: z.boolean().optional(),
 }).strict();
 export const listTasksQuery = z.object({
   from: isoDate.optional(), to: isoDate.optional(), due_date: isoDate.optional(), status: z.enum(['open', 'done']).optional(),

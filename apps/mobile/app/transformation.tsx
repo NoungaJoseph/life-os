@@ -33,6 +33,7 @@ export default function TransformationScreen() {
   return <Screen onRefresh={() => areas.refetch().then(() => undefined)} refreshing={areas.isRefetching}>
     <FirstVisitTip screen="transformation" />
     <Header title={t('transformation.title')} subtitle={t('transformation.subtitle')} back />
+    <Card><Text size="sm" muted>{t('transformation.setupHelp')}</Text></Card>
     {!creating && <Button title={t('transformation.add')} icon="add" onPress={() => setCreating(true)} />}
     {creating && <Card className="gap-3">
       <Text weight="700">{t('transformation.category')}</Text>

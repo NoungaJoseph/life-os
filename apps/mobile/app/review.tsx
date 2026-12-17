@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
 import {
   Button, Card, EmptyState, ErrorState, ErrorText, FadeIn, Field, Header, Loading,
@@ -16,6 +16,7 @@ import { prettyDate } from '../src/lib/dates';
 import { errorMessage } from '../src/lib/errors';
 import { currentMonthKey, shiftMonth } from '../src/lib/routineLogic';
 import { useTheme } from '../src/theme/useTheme';
+import { shareRemotePdf } from '../src/lib/shareFile';
 
 type TabKind = 'daily' | 'weekly' | 'monthly' | 'report';
 type ReflectKind = 'weekly' | 'monthly';
@@ -340,8 +341,8 @@ function MonthlyReportTab() {
   const downloadPdf = useMutation({
     mutationFn: async () => {
       const lang = i18n.language === 'fr' ? 'fr' : 'en';
-      const res = await api<{ url: string }>(`/reports/monthly/${month}/download-link?lang=${lang}`, { method: 'POST' });
-      await Linking.openURL(res.url);
+      const res = await api<{ url: string; filename: string }>(`/reports/monthly/${month}/download-link?lang=${lang}`, { method: 'POST' });
+      await shareRemotePdf(res.url, res.filename ?? `my-life-os-${month}.pdf`, t('review.reportTab.sharePdf'));
     },
     onMutate: () => setPdfErr(null),
     onSuccess: () => success(),

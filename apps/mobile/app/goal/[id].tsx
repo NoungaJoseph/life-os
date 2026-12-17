@@ -77,7 +77,7 @@ export default function GoalDetail() {
 
   const pace = { label: t(`domain.pace.${goal.projection.status}`), tone: PACE_TONE[goal.projection.status] };
   const p = goal.projection;
-  const canLogProgress = goal.measurement_type !== 'milestones' && goal.child_count === 0 && goal.status !== 'completed';
+  const canLogProgress = !goal.checkin_frequency && goal.measurement_type !== 'milestones' && goal.child_count === 0 && goal.status !== 'completed';
 
   const confirmDelete = () => {
     if (Platform.OS === 'web') { if (window.confirm(t('goalDetail.deleteConfirm'))) remove.mutate(); return; }
@@ -107,6 +107,10 @@ export default function GoalDetail() {
       </Card>
 
       {goal.description ? <Text muted>{goal.description}</Text> : null}
+
+      {goal.checkin_frequency && goal.status !== 'completed' ? (
+        <Card><Text weight="600">{t('goalDetail.guidedTracking')}</Text><Text size="sm" muted>{t('goalDetail.guidedTrackingBody')}</Text></Card>
+      ) : null}
 
       {canLogProgress && (
         <Card>

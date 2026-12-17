@@ -19,7 +19,7 @@ export interface GoalRow {
 }
 export interface MilestoneRow { goal_id: string; completed_at: string | null }
 export interface AreaPillar { life_area_id: string; pillar_id: string }
-export interface PillarRow { id: string; name: string }
+export interface PillarRow { id: string; name: string; slug?: string }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const round = (n: number, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
@@ -204,6 +204,7 @@ export interface PillarBalance { pillar_id: string; name: string; events: number
 export function lifeBalance(
   tasks: TaskRow[], habits: HabitRow[], completions: CompletionRow[],
   areaPillars: AreaPillar[], pillars: PillarRow[], today: string, tz: string, windowDays = 14,
+  directActivity: Record<string, number> = {},
 ): { pillars: PillarBalance[]; total_events: number } {
   const from = addDays(today, -windowDays + 1);
   const pillarsByArea = new Map<string, string[]>();
@@ -219,6 +220,11 @@ export function lifeBalance(
   for (const t of tasks) if (t.completed_at && localDate(t.completed_at, tz) >= from) credit(t.life_area_id);
   const areaOfHabit = new Map(habits.map((h) => [h.id, h.life_area_id]));
   for (const c of completions) if (c.completed_on >= from && c.completed_on <= today) credit(areaOfHabit.get(c.habit_id) ?? null);
+  for (const [pillarId, count] of Object.entries(directActivity)) {
+    const safeCount = Math.max(0, Number(count) || 0);
+    score.set(pillarId, (score.get(pillarId) ?? 0) + safeCount);
+    total += safeCount;
+  }
 
   const EXPECTED = 6; // ~6 completed actions per pillar per fortnight counts as "well attended"
   const out = pillars.map((p) => {

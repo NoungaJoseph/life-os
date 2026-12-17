@@ -63,7 +63,10 @@ export default function ProfileScreen() {
         )}
       </Card>
 
-      <SectionHeader title={tr('profile.more')} />
+      <SectionHeader title={tr('profile.myLife')} />
+      <Card onPress={() => router.push('/(tabs)/areas')}><Text weight="600">{tr('profile.lifeAreas')}</Text><Text size="sm" muted>{tr('profile.lifeAreasHint')}</Text></Card>
+      <Card onPress={() => router.push('/(tabs)/goals')}><Text weight="600">{tr('profile.goalsHabits')}</Text><Text size="sm" muted>{tr('profile.goalsHabitsHint')}</Text></Card>
+      <SectionHeader title={tr('profile.guidance')} />
       <Button title={tr('guide.title')} variant="ghost" icon="help-circle-outline" onPress={() => router.push('/guide')} />
       <Button title={tr('profile.morningPlan')} variant="ghost" icon="sunny-outline" onPress={() => router.push('/morning-plan')} />
       <Button title={tr('profile.eveningCheckin')} variant="ghost" icon="moon-outline" onPress={() => router.push('/evening-checkin')} />
@@ -73,6 +76,7 @@ export default function ProfileScreen() {
       <Button title={tr('profile.review')} variant="ghost" icon="calendar-number-outline" onPress={() => router.push('/review')} />
       <Button title={tr('transformation.title')} variant="ghost" icon="leaf-outline" onPress={() => router.push('/transformation')} />
       <Button title={tr('screenTime.title')} variant="ghost" icon="hourglass-outline" onPress={() => router.push('/screen-time')} />
+      <SectionHeader title={tr('profile.accountApp')} />
       <Button title={tr('profile.settings')} variant="ghost" icon="settings-outline" onPress={() => router.push('/settings')} />
       <Button title={tr('profile.sessions')} variant="ghost" icon="phone-portrait-outline" onPress={() => router.push('/sessions')} />
       <Button title={tr('profile.signOut')} variant="danger" icon="log-out-outline" onPress={() => { void signOutDevice().then(() => router.replace('/login')); }} />

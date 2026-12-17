@@ -1,5 +1,7 @@
 /** English is the source catalogue. fr.ts must have exactly the same keys (checked by the type system and by a test). */
 const base = {
+  goalReminder: { title: 'A promise to yourself is due today', body: 'Your guided action for “{{goal}}” is scheduled today. Open your follow-up when you are ready.', financialTitle: 'Your planned contribution is due today', financialBody: 'You planned to contribute {{amount}} toward “{{goal}}”. Open My Life OS to confirm it.' },
+  areaDetail: { title: 'Life area', notFound: 'This life area was not found.', currentProgress: 'Current progress', scoreHelp: 'Based on active goals and connected routines. It becomes more useful as you check in.', activeGoals: 'Active goals', noGoals: 'No active goals in this area yet', habits: 'Habits and routines', noHabits: 'No habits are connected to this area yet.', addGoal: 'Set a goal', addHabit: 'Build a habit' },
   common: {
     appName: 'MY LIFE OS', tagline: 'Design your life. Execute your goals. Become better.',
     continue: 'Continue', back: 'Back', cancel: 'Cancel', save: 'Save', delete: 'Delete', retry: 'Try again', next: 'Next', skip: 'Skip', done: 'Done', gotIt: 'Got it',
@@ -85,6 +87,9 @@ const base = {
     invite: 'Invite members', copyCode: 'Share this code: {{code}}', progress: 'Member progress', schedule: 'My contribution calendar', saved: '{{amount}} FCFA saved', hidden: 'Exact amount hidden', contribute: 'Pay this contribution', catchUp: 'Catch up', nudge: 'Send reminder', nudged: 'Reminder sent', due: 'Due', paid: 'Paid', late: 'Paid late', missed: 'Missed', endHint: 'Your full savings unlock on {{date}}.', details: 'Group details', noChat: 'No group chat. Progress and gentle reminders only.',
   },
   transformation: {
+    shareCertificate: 'Share achievement certificate', certificateProgress: 'Certificate unlocks at 90%. Current progress: {{pct}}%.', editTarget: 'Edit target',
+    setupHelp: 'Set it up in 2 steps: choose the change you want, then add small behaviors you can tick each day. Those behaviors also appear in your 10 PM daily rundown.',
+    autoScoreHelp: 'Tick your behaviors when you complete them. The app calculates your weekly progress from those check-ins.',
     title: 'Personal transformation', subtitle: 'Notice your progress with kindness and privacy', add: 'Add an area', empty: 'Start with one change that matters to you.', category: 'Life area', name: 'What would you like to work on?', current: 'Who I am now', target: 'Who I want to become', reason: 'Why this matters to me', save: 'Save my area', create: 'Create area', behavior: 'A concrete behavior', build: 'Build', quit: 'Leave behind', addBehavior: 'Add behavior', behaviors: 'My behaviors', checkin: 'Weekly check-in', currentScore: 'Where I am today (1–10)', targetScore: 'Where I want to be (1–10)', note: 'What changed this week?', saveCheckin: 'Save check-in', history: 'My progress', days: '{{count}} days', best: 'Best streak: {{count}} days', urges: 'I had an urge', relapse: 'I slipped', success: 'I kept my promise', trigger: 'What triggered this? (optional)', breathe: 'Take a breath. Pause for 60 seconds, then remember why this matters to you.', noShame: 'A slip does not erase your progress. You can begin again today.', record: 'Record privately', linked: 'Link to an existing goal or habit later', linkGoal: 'Link a goal (optional)', linkHabit: 'Link a habit (optional)', none: 'None',
     targetDays: 'Target goal (days)', targetDaysPlaceholder: 'e.g. 30, 90',
     rewardLabel: 'Reward when reached (optional)', rewardPlaceholder: 'e.g. Celebrate with dinner, buy new shoes',
@@ -111,6 +116,7 @@ const base = {
     signedOut: 'Device signed out.', changePin: 'Change PIN',
   },
   eveningCheckin: {
+    transformationFollowupTitle: 'Personal transformation', transformationFollowupHint: 'Tick the behaviors you completed today. Your progress is calculated automatically.', transformationComplete: 'I completed this today', transformationDone: 'Completed today',
     eyebrow: 'DAILY RUNDOWN', title: 'Evening check-in', subtitle: '{{date}} · Bedtime by 23:00', step: 'Step {{current}} of {{total}}',
     popupEyebrow: '10 PM CHECK-IN', popupTitle: 'Time for your daily rundown',
     popupCountdown: '{{minutes}} min left before your 11:00 PM bedtime. Let us check your habits, goals, spending and income.',
@@ -120,7 +126,7 @@ const base = {
     steps: { habits: 'Daily habits', goals: 'Goals & tasks', expenses: 'Spending', income: 'New income', reflect: 'Reflection' },
     qHabits: 'Which of today’s habits did you complete?', habitsCount: '{{done}} of {{total}} completed',
     noHabits: 'No habits scheduled for today.', habitDone: 'Done', habitPending: 'Pending',
-    qGoals: 'Did you move your goals and tasks forward today?', openTasks: 'Today’s open tasks', noOpenTasks: 'All tasks for today are cleared.',
+    qGoals: 'Did you move your goals and tasks forward today?', guidedFollowups: 'Your guided follow-up', noFollowups: 'No goal questions are scheduled for today.', overdueFollowup: 'Missed — answer now', followupAnswers: { yes: 'Yes', no: 'No', not_applicable: 'Not applicable', prefer_not: 'Prefer not to answer' }, openTasks: 'Today’s open tasks', noOpenTasks: 'All tasks for today are cleared.',
     activeGoals: 'Active goals', noActiveGoals: 'No active goals yet.', updateValue: 'Update current value',
     saveGoal: 'Save progress', markGoalDone: 'Mark completed', goalSaved: 'Progress saved',
     qExpenses: 'How much did you spend today?', spentToday: 'Total spent today', noExpensesToday: 'No expenses logged today yet.',

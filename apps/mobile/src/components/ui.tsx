@@ -302,6 +302,29 @@ export function Row({ children, gap = 8 }: { children: React.ReactNode; gap?: nu
   return <View className="flex-row flex-wrap" style={{ gap }}>{children}</View>;
 }
 
+/** Compact selector that expands in place, keeping long forms calm and scannable. */
+export function Dropdown<T extends string>({ label, value, placeholder, options, onChange }: {
+  label: string; value?: T; placeholder: string; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value)?.label;
+  return <View className="gap-1">
+    <Text size="sm" weight="600">{label}</Text>
+    <Press onPress={() => setOpen((v) => !v)} label={label} className="min-h-[50px] flex-row items-center justify-between rounded-md border border-line bg-surface px-4 py-3">
+      <Text color={selected ? t.text : t.textSecondary}>{selected ?? placeholder}</Text>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={t.textSecondary} />
+    </Press>
+    {open ? <View className="overflow-hidden rounded-md border border-line bg-surface">
+      {options.map((o, index) => <Press key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} label={o.label}
+        className={`min-h-[48px] flex-row items-center justify-between px-4 py-3 ${index ? 'border-t border-line' : ''}`}>
+        <Text weight={o.value === value ? '600' : '400'}>{o.label}</Text>
+        {o.value === value ? <Ionicons name="checkmark" size={18} color={t.primary} /> : null}
+      </Press>)}
+    </View> : null}
+  </View>;
+}
+
 /** Animated round checkbox used for tasks and habits. */
 export function Check({ checked, onPress, label }: { checked: boolean; onPress: () => void; label: string }) {
   const t = useTheme();

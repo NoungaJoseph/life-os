@@ -10,6 +10,7 @@ import { errorMessage } from '../lib/errors';
 import { isEveningPromptDue, syncEveningCheckinNotification, useEveningCheckinState } from '../lib/eveningCheckin';
 import { localDateKey } from '../lib/eveningCheckinLogic';
 import { makeEventReminderCopy, syncCalendarEventNotifications } from '../lib/eventNotifications';
+import { syncGoalNotifications } from '../lib/goalNotifications';
 import { ensureLocalNotificationPermission } from '../lib/notificationsSetup';
 import { enablePush } from '../lib/push';
 import {
@@ -28,7 +29,7 @@ import {
   syncRoutineNotifications,
   useRoutineState,
 } from '../lib/routineNotifications';
-import { CalendarEvent } from '../lib/types';
+import { CalendarEvent, GoalView } from '../lib/types';
 import { useTheme } from '../theme/useTheme';
 import { Button, Chip, ErrorText, Field, IconBadge, Row, Text, success } from './ui';
 
@@ -119,11 +120,13 @@ export function RoutinePrompts({ active }: { active: boolean }) {
         router.push(data.tab ? { pathname: '/review', params: { tab: data.tab } } : '/review');
       } else if (data.route === '/(tabs)/planner') {
         router.push(data.date ? { pathname: '/(tabs)/planner', params: { date: data.date } } : '/(tabs)/planner');
+      } else if (data.route === '/evening-checkin') {
+        router.push('/evening-checkin');
       }
     };
     void Notifications.getLastNotificationResponseAsync().then((response) => {
       const data = response?.notification.request.content.data as any;
-      if (data?.route === '/morning-plan' || data?.route === '/review' || data?.route === '/(tabs)/planner') {
+      if (data?.route === '/morning-plan' || data?.route === '/review' || data?.route === '/(tabs)/planner' || data?.route === '/evening-checkin') {
         void Notifications.clearLastNotificationResponseAsync();
         handleTap(data);
       }
@@ -141,11 +144,22 @@ export function RoutinePrompts({ active }: { active: boolean }) {
     queryFn: () => api<CalendarEvent[]>(`/calendar-events?from=${addDays(today, -1)}&pageSize=100`),
     enabled: active,
   });
+  const goalsQ = useQuery({ queryKey: ['goals', 'overview'], queryFn: () => api<GoalView[]>('/goals-overview'), enabled: active });
 
   useEffect(() => {
     if (!active || !eventsQ.data) return;
     void syncCalendarEventNotifications(eventsQ.data, makeEventReminderCopy(t));
   }, [active, permReady, eventsQ.data, t]);
+  useEffect(() => {
+    if (!active || !goalsQ.data) return;
+    void syncGoalNotifications(goalsQ.data, {
+      channelName: t('ui.push.channel'),
+      title: (goal) => goal.measurement_type === 'currency' ? t('goalReminder.financialTitle') : t('goalReminder.title'),
+      body: (goal) => goal.measurement_type === 'currency'
+        ? t('goalReminder.financialBody', { amount: goal.checkin_value ?? '', goal: goal.title })
+        : t('goalReminder.body', { goal: goal.title }),
+    });
+  }, [active, permReady, goalsQ.data, t]);
   const mealTimes = {
     breakfast: routine.breakfastTime,
     lunch: routine.lunchTime,
