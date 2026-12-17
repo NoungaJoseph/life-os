@@ -6,7 +6,7 @@ const base = {
     appName: 'MY LIFE OS', tagline: 'Design your life. Execute your goals. Become better.',
     continue: 'Continue', back: 'Back', cancel: 'Cancel', save: 'Save', delete: 'Delete', retry: 'Try again', next: 'Next', skip: 'Skip', done: 'Done', gotIt: 'Got it',
     loading: 'Loading…', offline: 'You are offline. Showing your last saved data; changes need a connection.', or: 'or', yes: 'Yes', no: 'No', optional: 'optional', edit: 'Edit', close: 'Close',
-    errors: { network: 'Cannot reach the server. Check your connection.', generic: 'Something went wrong. Please try again.', required: 'This field is required.',
+    errors: { network: 'No internet connection. Check your Wi-Fi or mobile data and try again.', serviceUnavailable: 'The service is temporarily unavailable. Your saved data is safe; please try again shortly.', aiUnavailable: 'The AI coach is temporarily unavailable. Please try again shortly.', generic: 'Something went wrong. Please try again.', required: 'This field is required.',
       notFound: 'We could not find that.', validation: 'Some of the values are not valid.', conflict: 'That already exists.', rateLimited: 'Too many requests. Please wait a moment.', unauthorized: 'Please sign in again.', aiOff: 'The AI coach is not enabled yet.' },
   },
   language: {

@@ -12,7 +12,7 @@ const base: Deep<BaseCatalog> = {
     appName: 'MY LIFE OS', tagline: 'Concevez votre vie. Atteignez vos objectifs. Devenez meilleur.',
     continue: 'Continuer', back: 'Retour', cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer', retry: 'Réessayer', next: 'Suivant', skip: 'Passer', done: 'Terminé', gotIt: 'Compris',
     loading: 'Chargement…', offline: 'Vous êtes hors ligne. Affichage de vos dernières données ; les modifications nécessitent une connexion.', or: 'ou', yes: 'Oui', no: 'Non', optional: 'facultatif', edit: 'Modifier', close: 'Fermer',
-    errors: { network: 'Impossible de joindre le serveur. Vérifiez votre connexion.', generic: 'Une erreur est survenue. Veuillez réessayer.', required: 'Ce champ est obligatoire.',
+    errors: { network: 'Pas de connexion Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.', serviceUnavailable: 'Le service est temporairement indisponible. Vos données enregistrées sont en sécurité ; réessayez dans un instant.', aiUnavailable: "Le coach IA est temporairement indisponible. Réessayez dans un instant.", generic: 'Une erreur est survenue. Veuillez réessayer.', required: 'Ce champ est obligatoire.',
       notFound: 'Élément introuvable.', validation: 'Certaines valeurs ne sont pas valides.', conflict: 'Cet élément existe déjà.', rateLimited: 'Trop de requêtes. Patientez un instant.', unauthorized: 'Veuillez vous reconnecter.', aiOff: "Le coach IA n'est pas encore activé." },
   },
   language: {

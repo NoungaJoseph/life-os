@@ -18,8 +18,10 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: OPENAI_API_KEY
         sync: false
+      - key: AI_MODEL
+        value: gpt-6.3-astra
       - key: CORS_ORIGINS
         sync: false   # include your web app origin, e.g. https://my-life-os-web.vercel.app
       - key: ENABLE_SCHEDULER

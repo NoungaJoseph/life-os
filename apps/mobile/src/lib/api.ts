@@ -32,7 +32,7 @@ async function send<T>(path: string, init: { method?: string; body?: unknown; he
   }
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) {
-    const code = json?.error?.code ?? 'ERROR';
+    const code = json?.error?.code ?? (res.status >= 500 ? 'SERVICE_UNAVAILABLE' : 'ERROR');
     if (code === 'SESSION_REVOKED') onRevoked?.();
     throw new ApiError(res.status, code, json?.error?.message ?? 'Request failed', json?.error?.details);
   }

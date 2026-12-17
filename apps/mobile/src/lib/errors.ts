@@ -6,6 +6,7 @@ export function errorMessage(e: unknown, t: TFunction): string {
   if (e instanceof ApiError) {
     switch (e.code) {
       case 'NETWORK': return t('common.errors.network');
+      case 'SERVICE_UNAVAILABLE': case 'DB_ERROR': case 'INTERNAL_ERROR': return t('common.errors.serviceUnavailable');
       case 'INVALID_CREDENTIALS': return t('auth.errors.invalidCredentials');
       case 'PHONE_IN_USE': return t('auth.errors.phoneInUse');
       case 'BAD_OTP': return t('auth.errors.badOtp');
@@ -19,6 +20,7 @@ export function errorMessage(e: unknown, t: TFunction): string {
       case 'RATE_LIMITED': return t('common.errors.rateLimited');
       case 'UNAUTHORIZED': return t('common.errors.unauthorized');
       case 'AI_NOT_CONFIGURED': return t('common.errors.aiOff');
+      case 'AI_UNAVAILABLE': case 'AI_BAD_OUTPUT': return t('common.errors.aiUnavailable');
       case 'GOAL_LOCKED': return t('savings.lockedError');
       case 'INSUFFICIENT_FUNDS': return t('savings.notEnoughWallet');
       case 'DAILY_LIMIT': return t('wallet.dailyLimit');

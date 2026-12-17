@@ -79,7 +79,7 @@ export const formsEn = {
     smallerSteps: 'Smaller steps', noSubGoals: 'No sub-goals yet', noSubGoalsBody: 'Break this goal into smaller steps yourself, or let the AI coach suggest them.',
     breakDown: 'Break this down with AI', added: 'Added', addAsSub: 'Add as sub-goal',
     markCompleted: 'Mark as completed', reopen: 'Reopen goal', delete: 'Delete goal', deleteConfirm: 'Delete this goal? Its sub-goals will be kept.', deleteBody: 'Sub-goals will be kept. This cannot be undone.',
-    aiNotConfigured: 'The AI coach is not set up on the server yet (add ANTHROPIC_API_KEY).',
+    aiNotConfigured: 'The AI coach is not set up on the server yet. Please contact support.',
   },
   journal: {
     title: 'Journal', subtitle: 'A private place to think', howWas: 'How was today?', moods: ['Rough', 'Low', 'Okay', 'Good', 'Great'],
@@ -93,7 +93,7 @@ export const formsEn = {
     presets: ['Plan my day', 'Why am I falling behind?', 'Which habit should I focus on?', 'Give me a pep talk'],
     defaultPrompt: 'Give me a coaching note for today', thinking: 'Thinking…', inputLabel: 'Ask anything about your plans', inputPlaceholder: 'e.g. How do I stay consistent this week?',
     send: 'Send', disclaimer: 'AI guidance is not medical, legal or financial advice.',
-    notConfigured: 'The AI coach is not switched on yet. Add ANTHROPIC_API_KEY to the server settings and restart it. Your predictions and insights keep working without it.',
+    notConfigured: 'The AI coach is not switched on yet. Please contact support. Your predictions and insights keep working without it.',
   },
   review: {
     title: 'Review', subtitle: 'Look back honestly, then choose what comes next', week: 'Week', month: 'Month', loadError: 'Could not load the review.',
@@ -210,7 +210,7 @@ export const formsFr: typeof formsEn = {
     smallerSteps: 'Étapes plus petites', noSubGoals: 'Pas encore de sous-objectifs', noSubGoalsBody: "Décomposez cet objectif en étapes plus petites vous-même, ou laissez le coach IA vous en proposer.",
     breakDown: 'Décomposer avec l’IA', added: 'Ajouté', addAsSub: 'Ajouter comme sous-objectif',
     markCompleted: 'Marquer comme terminé', reopen: "Rouvrir l'objectif", delete: "Supprimer l'objectif", deleteConfirm: 'Supprimer cet objectif ? Ses sous-objectifs seront conservés.', deleteBody: 'Les sous-objectifs seront conservés. Cette action est irréversible.',
-    aiNotConfigured: "Le coach IA n'est pas encore configuré sur le serveur (ajoutez ANTHROPIC_API_KEY).",
+    aiNotConfigured: "Le coach IA n'est pas encore configuré. Veuillez contacter l'assistance.",
   },
   journal: {
     title: 'Journal', subtitle: 'Un espace privé pour réfléchir', howWas: 'Comment était votre journée ?', moods: ['Difficile', 'Bas', 'Correct', 'Bien', 'Super'],
@@ -224,7 +224,7 @@ export const formsFr: typeof formsEn = {
     presets: ['Planifier ma journée', 'Pourquoi prends-je du retard ?', 'Sur quelle habitude me concentrer ?', 'Motive-moi un peu'],
     defaultPrompt: "Donne-moi un petit mot de coaching pour aujourd'hui", thinking: 'Réflexion…', inputLabel: 'Posez une question sur vos projets', inputPlaceholder: 'ex. Comment rester régulier cette semaine ?',
     send: 'Envoyer', disclaimer: "Les conseils de l'IA ne constituent pas un avis médical, juridique ou financier.",
-    notConfigured: "Le coach IA n'est pas encore activé. Ajoutez ANTHROPIC_API_KEY dans les paramètres du serveur et redémarrez-le. Vos prévisions et analyses continuent de fonctionner sans lui.",
+    notConfigured: "Le coach IA n'est pas encore activé. Veuillez contacter l'assistance. Vos prévisions et analyses continuent de fonctionner sans lui.",
   },
   review: {
     title: 'Bilan', subtitle: 'Regardez en arrière avec honnêteté, puis choisissez la suite', week: 'Semaine', month: 'Mois', loadError: 'Impossible de charger le bilan.',

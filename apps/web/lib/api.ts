@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? 'https://lifeos-backend-gs37.onrender.com').replace(/\/+$/, '');
 
-export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+export class ApiError extends Error { constructor(public status: number, message: string, public code = 'ERROR') { super(message); } }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
@@ -13,9 +13,12 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       headers: { 'Content-Type': 'application/json', ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
-  } catch { throw new ApiError(0, 'Cannot reach the server.'); }
+  } catch { throw new ApiError(0, 'No internet connection. Check your Wi-Fi or mobile data and try again.', 'NETWORK'); }
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) throw new ApiError(res.status, json?.error?.message ?? 'Request failed');
+  if (!res.ok || !json?.success) {
+    const unavailable = res.status >= 500 && !json?.error?.message;
+    throw new ApiError(res.status, unavailable ? 'The service is temporarily unavailable. Please try again shortly.' : json?.error?.message ?? 'Request failed', json?.error?.code ?? (unavailable ? 'SERVICE_UNAVAILABLE' : 'ERROR'));
+  }
   return json.data as T;
 }
 
