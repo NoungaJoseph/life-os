@@ -2,133 +2,77 @@ import { Router } from 'express';
 
 function legalLayout(title: string, subtitle: string, bodyHtml: string): string {
   return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title} — MY LIFE OS</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #ECEAE3; color: #181B17; margin: 0; padding: 24px 16px; line-height: 1.6; }
-    main { max-width: 760px; margin: 0 auto; background: #F8F7F2; border: 1px solid #CFCDC3; border-radius: 12px; padding: 32px; }
-    .eyebrow { color: #A9803D; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 6px; }
-    h1 { margin: 0 0 8px; font-size: 28px; color: #181B17; }
-    .sub { color: #686E65; font-size: 14px; margin: 0 0 24px; padding-bottom: 16px; border-bottom: 1px solid #CFCDC3; }
-    h2 { font-size: 18px; margin-top: 24px; margin-bottom: 8px; color: #20241F; }
-    ul { padding-left: 20px; }
-    li { margin-bottom: 6px; }
-    footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid #CFCDC3; font-size: 13px; color: #686E65; }
-    a { color: #2F7969; }
-  </style>
-</head>
-<body>
-  <main>
-    <div class="eyebrow">MY LIFE OS</div>
-    <h1>${title}</h1>
-    <p class="sub">${subtitle}</p>
-    ${bodyHtml}
-    <footer>
-      <a href="/">Overview</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Use</a>
-    </footer>
-  </main>
-</body>
-</html>`;
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${title} — MY LIFE OS</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#ECEAE3;color:#181B17;margin:0;padding:24px 16px;line-height:1.65}main{max-width:820px;margin:0 auto;background:#F8F7F2;border:1px solid #CFCDC3;border-radius:14px;padding:clamp(24px,5vw,42px)}.eyebrow{color:#A9803D;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:0 0 8px}h1{margin:0 0 8px;font-size:clamp(28px,5vw,38px);color:#181B17}.sub{color:#686E65;font-size:14px;margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid #CFCDC3}h2{font-size:19px;margin:28px 0 8px;color:#20241F}p,li{color:#4e5a50}ul,ol{padding-left:22px}li{margin-bottom:7px}a{color:#2F7969}footer{margin-top:32px;padding-top:16px;border-top:1px solid #CFCDC3;font-size:13px;color:#686E65}
+</style></head><body><main><p class="eyebrow">MY LIFE OS</p><h1>${title}</h1><p class="sub">${subtitle}</p>${bodyHtml}<footer><a href="/">Overview</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="/delete-account">Delete account</a> · <a href="mailto:support@usefixam.com">Support</a></footer></main></body></html>`;
 }
 
 export function renderHomeHtml(): string {
-  return legalLayout(
-    'Personal Life Planning & Goal Savings',
-    'Android & iOS mobile application (Cameroon · XAF) helping individuals organize daily routines, build lasting habits, and lock savings toward real-life goals.',
-    `
-    <h2>1. What MY LIFE OS Does</h2>
-    <ul>
-      <li><strong>Daily planning &amp; check-ins:</strong> Morning priorities, meal planning, calendar event reminders (1 week, 2 days, 1 day before), and 10:00 PM evening rundowns to review today and prepare tomorrow.</li>
-      <li><strong>Goals &amp; habits accountability:</strong> Structured annual/monthly/weekly goals, habit streaks, and personal transformation check-ins (including daily quit-habit tracking with streak milestones).</li>
-      <li><strong>Budgeting &amp; reports:</strong> Income, expense, and debt tracking with bilingual (English / French) monthly PDF progress reports.</li>
-    </ul>
-
-    <h2>2. How Wallet Deposits, Goal-Locked Savings &amp; Withdrawals Work</h2>
-    <ul>
-      <li><strong>Mobile Money deposits (MTN Mobile Money &amp; Orange Money):</strong> Users top up their personal MY LIFE OS wallet in XAF via MTN Mobile Money or Orange Money. A transparent 3.5% processing fee is added upfront at checkout so 100% of the user&rsquo;s chosen savings amount is credited to their wallet.</li>
-      <li><strong>Personal, Goal Vault &amp; non-rotating group/family savings:</strong> Users allocate funds from their wallet into specific savings goals, Goal Vault priorities, or non-rotating Group/Family savings challenges. Funds remain locked strictly for the user&rsquo;s own target amount or group end date and unlock automatically to their wallet when reached. <em>MY LIFE OS does not operate rotating payouts (tontines) or peer lending: every user saves only their own funds.</em></li>
-      <li><strong>Free Mobile Money withdrawals (0% fee):</strong> Users can withdraw any available (unlocked) wallet balance directly back to their MTN Mobile Money or Orange Money phone number at 0% withdrawal fee via automated disbursements.</li>
-    </ul>
-
-    <h2>3. Security &amp; Compliance</h2>
-    <ul>
-      <li>Double-entry integer-only XAF wallet ledger with immutable transaction entries, PostgreSQL Row-Level Security (RLS), and server-side webhook status re-verification.</li>
-      <li>4-digit hashed app PIN, active device session controls, full in-app JSON data export, and immediate in-app account deletion.</li>
-    </ul>
-
-    <h2>4. Résumé en français</h2>
-    <p><strong>MY LIFE OS</strong> est une application mobile Android et iOS (Cameroun · FCFA) dédiée à l&rsquo;organisation personnelle, au suivi des objectifs et habitudes, et à l&rsquo;épargne bloquée par objectif. Les utilisateurs alimentent leur portefeuille via <strong>MTN Mobile Money</strong> et <strong>Orange Money</strong> (frais transparents de 3,5&nbsp;% affichés avant validation), épargnent vers leurs propres objectifs personnels, familiaux ou de groupe non rotatifs, et retirent leurs fonds débloqués sans frais (0&nbsp;%) vers leur numéro Mobile Money.</p>
-    `,
-  );
+  return legalLayout('Personal Life Planning & Goal Savings', 'MY LIFE OS helps people organize goals, routines, personal finances, and personal growth.', `
+    <h2>1. Plan and reflect</h2><p>Set goals, build habits, plan tasks and events, journal, and review progress across life areas. Optional AI coaching can help break goals into steps or reflect on an entry you choose.</p>
+    <h2>2. Track money and savings</h2><p>Record budgets, income, expenses, and debts. Where enabled, use wallet and goal or group savings features. Review transaction amounts, fees, provider details, and lock terms shown in the app before confirming a payment.</p>
+    <h2>3. Security and account controls</h2><p>App records use authenticated access controls, a hashed app PIN, and active-device session management. You can export your records in Settings and <a href="/delete-account">request account deletion</a>.</p>
+    <h2>4. Legal and support</h2><p>Read our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Use</a>, or contact <a href="mailto:support@usefixam.com">support@usefixam.com</a>.</p>
+  `);
 }
 
 export function renderPrivacyHtml(): string {
-  return legalLayout(
-    'Privacy Policy / Politique de confidentialité',
-    'Effective November 2026 — MY LIFE OS respects your privacy and keeps you in full control of your data.',
-    `
-    <h2>1. Information We Collect</h2>
+  return legalLayout('Privacy Policy', 'Last updated December 17, 2026. This policy explains what MY LIFE OS collects, how it is used, shared, and retained.', `
+    <p>MY LIFE OS is the name of the service. For privacy questions or requests, contact <a href="mailto:support@usefixam.com">support@usefixam.com</a> or call <a href="tel:+237682803006">+237 682 803 006</a>. You can <a href="/delete-account">request account deletion</a> at any time.</p>
+    <h2>1. Information we collect</h2>
     <ul>
-      <li><strong>Account information:</strong> Name, email address, phone number, language, timezone, and currency preference.</li>
-      <li><strong>Personal planning &amp; life records:</strong> Goals, tasks, habits, evening &amp; morning plans, daily reviews, journal entries, food logs, workout logs, reading sessions, personal transformation reflections, and manual income/expense/budget/debt entries.</li>
-      <li><strong>Wallet &amp; savings records:</strong> Internal wallet ledger transactions, Goal Vault allocations, group savings contributions, and payment status metadata needed to reconcile deposits/withdrawals.</li>
-      <li><strong>Device security &amp; notifications:</strong> Device identifier/platform for active session management and Expo push tokens (when you explicitly enable notifications). Your 4-digit PIN is hashed securely and never stored in plaintext.</li>
-      <li><strong>Optional Android Screen Time permissions:</strong> Only when you enable Screen Time limits on Android, <em>Usage Access</em> reads app usage totals and the <em>Accessibility Service</em> detects only which foreground app package is currently open so it can show your block overlay. It never reads messages, passwords, or screen content.</li>
+      <li><strong>Account and profile:</strong> email, name, phone number if provided, account identifier, language, time zone, currency, and preferences. Supabase provides authentication.</li>
+      <li><strong>Information you enter:</strong> goals, tasks, habits, schedules, journal entries, check-ins, meal and workout records, reading notes, reminders, and other planning information you choose to save.</li>
+      <li><strong>Money and payment records:</strong> budgets, income and expenses, debts, wallet and savings transactions, Mobile Money phone number, amount, provider, transaction reference, and payment status when you use money features. We do not collect your Mobile Money PIN or account password.</li>
+      <li><strong>Device and security:</strong> device identifier, name, platform, session information, and push token. Your app PIN is stored as a hash, not readable digits.</li>
+      <li><strong>Optional Android Screen Time:</strong> if enabled, Usage Access reads app identifiers and foreground-use duration to calculate daily minutes and apply limits. Selected app identifiers, labels, limits, and usage totals may sync to your account. The accessibility service detects foreground app changes for blocking; it does not read screen text, messages, or passwords.</li>
+      <li><strong>Technical information:</strong> request times and service logs used to operate, secure, and troubleshoot the service. Hosting providers may process network details such as IP address.</li>
     </ul>
-
-    <h2>2. How We Use &amp; Protect Your Data</h2>
-    <ul>
-      <li>All personal tables are protected by PostgreSQL Row-Level Security (RLS), scoped strictly to your authenticated account.</li>
-      <li>We never sell your personal data and never display third-party advertising.</li>
-      <li>When optional AI coaching is enabled, only summary activity numbers are sent unless you explicitly tap <em>Reflect with AI</em> on an entry.</li>
-    </ul>
-
-    <h2>3. Data Export &amp; Account Deletion</h2>
-    <p>You stay in control of everything you record:</p>
-    <ul>
-      <li><strong>Export your data:</strong> Open <strong>Settings &rarr; Export my data</strong> in the app to download a complete JSON copy at any time.</li>
-      <li><strong>Delete your account &amp; data:</strong> Open <strong>Settings &rarr; Delete account</strong> inside the app and type <code>DELETE</code>. Your authentication account and all associated database records are permanently removed immediately.</li>
-    </ul>
-
-    <h2>4. Résumé en français</h2>
-    <p>MY LIFE OS protège vos données personnelles par chiffrement, contrôle d'accès strict (RLS) et code PIN. Vos journaux restent privés, aucune donnée n'est vendue à des tiers, le service d'accessibilité Android (facultatif) lit uniquement l'application active sans jamais lire le contenu de l'écran, et vous pouvez exporter ou supprimer définitivement votre compte depuis <strong>Paramètres</strong> à tout moment.</p>
-    `,
-  );
+    <h2>2. How we use information</h2>
+    <p>We use information to provide your account and planning tools, save and display records, calculate progress and reports, operate payments you initiate, send reminders you enable, secure the service, answer support requests, and meet legal obligations. We do not sell personal information or use third-party advertising SDKs to target ads.</p>
+    <h2>3. Optional AI features</h2>
+    <p>When enabled, AI requests are sent from our server to Groq. Coaching may include your prompt and relevant summaries such as display name, goal and habit titles, progress, task totals, and life-balance scores. Goal breakdown sends the goal details you provide. Journal text and mood are sent only when you choose AI reflection for that entry. You can use the app without AI features.</p>
+    <h2>4. Service providers and sharing</h2>
+    <ul><li>Supabase provides authentication and database services; Render hosts the API.</li><li>Groq processes prompts and relevant context when you use enabled AI features.</li><li>Expo delivers push notifications when enabled.</li><li>Payment and Mobile Money providers receive details needed to process or reconcile transactions you initiate.</li></ul>
+    <p>Members of a group or family savings feature may see your membership and contribution information according to that feature's settings. We may disclose information when required by law or to protect users, the service, or handle disputes.</p>
+    <h2>5. Security, retention, and deletion</h2>
+    <p>We use authentication, access controls, row-level database policies for app records, encrypted connections, and hashed PINs to help protect information. Account information is kept while your account is active. You can export records in Settings and delete your account in Settings or through our <a href="/delete-account">account-deletion page</a>. We delete account data after verifying and completing a request, except for limited transaction, security, dispute, or accounting records that must or may be retained under applicable law or payment-provider requirements. Retained information is restricted to those purposes and kept only as long as needed. Information may remain temporarily in encrypted backups or provider logs until normal rotation.</p>
+    <h2>6. Your choices and rights</h2>
+    <p>You can edit profile information, turn off notifications, decline optional Android permissions, and avoid optional AI features. You may request access, correction, export, or deletion by contacting support. We may verify your identity before completing a request. Available rights depend on the laws where you live.</p>
+    <h2>7. Age</h2>
+    <p>MY LIFE OS is intended for people aged 13 and older. We do not knowingly collect personal information from children under 13. Contact support if you believe a child under 13 provided information. Users under the age of legal adulthood should involve a parent or guardian where required by local law; payment features may have additional age and provider requirements.</p>
+    <h2>8. Changes</h2><p>We may update this policy when the service or applicable requirements change. We will post updates here and revise the date above.</p>
+  `);
 }
 
 export function renderTermsHtml(): string {
-  return legalLayout(
-    'Terms of Use / Conditions d’utilisation',
-    'Effective November 2026 — Guidelines for using MY LIFE OS.',
-    `
-    <h2>1. Personal Productivity &amp; Budgeting Tool</h2>
-    <p>MY LIFE OS provides personal goal planning, habit tracking, journaling, monthly visual reports, and manual financial tracking. Financial entries you log manually reflect what you enter.</p>
+  return legalLayout('Terms of Use', 'Last updated December 17, 2026. These terms apply to the MY LIFE OS website, mobile application, and related services.', `
+    <h2>1. Eligibility and your account</h2><p>You must be at least 13 years old to use MY LIFE OS. If you are under the age of legal adulthood where you live, involve a parent or guardian when required by law. Payment features may have additional age, identity, and provider requirements. Provide accurate account information and keep your login details and app PIN private.</p>
+    <h2>2. The service</h2><p>MY LIFE OS provides personal planning, goal, habit, journaling, wellbeing routine, report, budgeting, and optional AI tools. Features may change or be unavailable at times. Information entered into manual financial tracking reflects your own entries.</p>
+    <h2>3. Money, payments, and savings</h2><p>Review the amount, fees, provider, destination, and savings lock shown in the app before confirming a transaction. Fees and available providers may change. Wallet and savings features are subject to the rules presented in the app and applicable provider terms. Funds allocated to a goal or group may be restricted until the displayed release conditions are met. MY LIFE OS does not promise interest or investment returns and does not provide loans or investment advice. Payment settlement and availability depend on third-party providers and mobile network operators.</p>
+    <h2>4. Your content and acceptable use</h2><p>You retain rights in information you enter. You give MY LIFE OS permission to host and process it as needed to provide and secure the features you use, as described in the <a href="/privacy">Privacy Policy</a>. Do not use the service unlawfully, interfere with security, or attempt to access another person's account or data. Keep private information out of group spaces unless you are comfortable sharing it with those members.</p>
+    <h2>5. Informational tools</h2><p>AI responses, insights, reminders, reports, and budgeting tools may be incomplete or inaccurate. They are not medical, mental-health, legal, tax, or licensed financial advice and do not replace a qualified professional. You decide whether to act on suggestions.</p>
+    <h2>6. Third-party providers</h2><p>The service relies on providers for hosting, authentication, notifications, AI, and payments. Their services may be subject to separate terms and privacy policies. MY LIFE OS is not responsible for third-party services outside our control.</p>
+    <h2>7. Suspension and account deletion</h2><p>You may stop using the service and request account deletion through Settings or our <a href="/delete-account">account-deletion page</a>. We may suspend access to protect users, comply with law, or address misuse. Deletion does not reverse completed payments or remove records we are required to retain.</p>
+    <h2>8. Disclaimers and liability</h2><p>To the extent permitted by law, the service is provided on an as-available basis. We do not guarantee uninterrupted operation or error-free reports or AI responses. Nothing in these terms limits rights or remedies that cannot legally be limited in your location.</p>
+    <h2>9. Changes and contact</h2><p>We may update these terms as the service changes. We will post updates here and revise the date above. Questions? Contact <a href="mailto:support@usefixam.com">support@usefixam.com</a> or <a href="tel:+237682803006">+237 682 803 006</a>.</p>
+  `);
+}
 
-    <h2>2. Goal Vault &amp; Locked Savings Groups</h2>
-    <p>When you opt into Goal Vault or Group Savings locks, you acknowledge the lock rules explained before confirmation (funds remain allocated to their selected goal or group end date according to the rules you accepted).</p>
-
-    <h2>3. No Medical, Legal, or Financial Advice</h2>
-    <p>Insights, streak statistics, monthly reports, and optional AI coaching are informational tools only and do not constitute medical, psychological, legal, or licensed financial advice.</p>
-
-    <h2>4. Account Responsibility</h2>
-    <p>Keep your password and 4-digit app PIN confidential, and manage signed-in devices from <strong>Profile &rarr; Devices and sessions</strong>. You may stop using the service or delete your account permanently at any time in Settings.</p>
-    `,
-  );
+export function renderDeleteAccountHtml(): string {
+  return legalLayout('Delete your MY LIFE OS account', 'Last updated December 17, 2026. Request deletion in the app or by email.', `
+    <h2>Delete in the app</h2><ol><li>Open MY LIFE OS and sign in.</li><li>Open <strong>Settings</strong> and find <strong>Your data</strong>.</li><li>Type <code>DELETE</code> in the delete-account section and confirm.</li></ol>
+    <h2>Request deletion by email</h2><p>If you cannot sign in or no longer have the app, send a request from the email address registered to your account. Include your account email and, optionally, the phone number on the account so we can verify the request. Do not send your password, app PIN, or Mobile Money PIN.</p>
+    <p><a href="mailto:support@usefixam.com?subject=MY%20LIFE%20OS%20account%20deletion%20request">Email support to request account deletion</a></p>
+    <h2>Data retained</h2><p>We delete account and personal planning data after verifying and completing the request. Limited transaction, security, accounting, or dispute records may be retained for the period required by applicable law or payment-provider requirements. Backups and provider logs may persist until normal rotation.</p>
+    <p>Questions: <a href="mailto:support@usefixam.com">support@usefixam.com</a> · <a href="tel:+237682803006">+237 682 803 006</a></p>
+  `);
 }
 
 export const legalRouter = Router();
-
-legalRouter.get('/', (_req, res) => {
-  res.status(200).type('html').send(renderHomeHtml());
-});
-
-legalRouter.get('/privacy', (_req, res) => {
-  res.status(200).type('html').send(renderPrivacyHtml());
-});
-
-legalRouter.get('/terms', (_req, res) => {
-  res.status(200).type('html').send(renderTermsHtml());
-});
+legalRouter.get('/', (_req, res) => res.status(200).type('html').send(renderHomeHtml()));
+legalRouter.get('/privacy', (_req, res) => res.status(200).type('html').send(renderPrivacyHtml()));
+legalRouter.get('/terms', (_req, res) => res.status(200).type('html').send(renderTermsHtml()));
+legalRouter.get('/delete-account', (_req, res) => res.status(200).type('html').send(renderDeleteAccountHtml()));
