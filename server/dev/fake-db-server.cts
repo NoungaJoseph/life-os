@@ -4,7 +4,7 @@ const SRC = require('node:path').resolve(__dirname, '../src');
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_ANON_KEY = 'x';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'y';
-process.env.OPENAI_API_KEY = process.env.HARNESS_AI === 'off' ? '' : 'test-key';
+process.env.GROQ_API_KEY = process.env.HARNESS_AI === 'off' ? '' : 'test-key';
 process.env.AUTH_RATE_LIMIT = '1000';
 process.env.API_RATE_LIMIT = '5000';
 process.env.CORS_ORIGINS = 'http://localhost:8082,http://127.0.0.1:8082,http://localhost:3000';

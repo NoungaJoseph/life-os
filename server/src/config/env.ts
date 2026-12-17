@@ -10,9 +10,9 @@ const schema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   // Optional: enables the AI coach. Predictions and insights work without it.
-  OPENAI_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
   ENABLE_SCHEDULER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  AI_MODEL: z.string().default('gpt-6.3-astra'),
+  AI_MODEL: z.string().default('openai/gpt-oss-120b'),
   PAYMENTS_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
   PAYMENTS_WEBHOOK_SECRET: z.string().min(16).default('development-only-change-me'),
   SANDBOX_PAYMENT_DELAY_MS: z.coerce.number().int().min(0).max(60000).default(800),
