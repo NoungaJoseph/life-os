@@ -19,7 +19,7 @@ const PRIORITY = { high: 0, medium: 1, low: 2 } as const;
 smartRouter.get('/dashboard/today', asyncHandler(async (req, res) => {
   const s = await loadSnapshot(req.db!, req.userId!);
 
-  const openTasks = s.tasks.filter((t) => !t.completed_at && t.due_date && t.due_date <= s.today)
+  const openTasks = s.tasks.filter((t) => !t.completed_at && t.due_date && t.due_date <= s.today && !(t.is_daily && t.due_date < s.today))
     .sort((a, b) => PRIORITY[a.priority] - PRIORITY[b.priority] || (a.due_date! < b.due_date! ? -1 : 1))
     .map((t) => ({ ...t, overdue: t.due_date! < s.today }));
   const doneToday = s.tasks.filter((t) => t.completed_at && localDate(t.completed_at, s.tz) === s.today).length;

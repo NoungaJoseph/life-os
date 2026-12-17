@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { DateField } from '../src/components/DateField';
 import {
   Button, Card, Check, Chip, ErrorState, ErrorText, Field, Header, Hero, Loading, Pill, Row, Screen, SectionHeader, Text, success,
 } from '../src/components/ui';
@@ -52,6 +53,10 @@ export default function MorningPlan() {
     queryKey: ['tasks', today],
     queryFn: () => api<Task[]>(`/tasks?from=${today}&to=${today}&pageSize=100`),
   });
+  const unfinishedQ = useQuery({
+    queryKey: ['unfinished-daily-tasks', yesterday],
+    queryFn: () => api<Task[]>(`/tasks?to=${yesterday}&status=open&pageSize=200`),
+  });
   const eventsQ = useQuery({
     queryKey: ['morning-events', today],
     queryFn: () => api<CalendarEvent[]>(`/calendar-events?from=${today}&to=${today}&pageSize=50`),
@@ -78,6 +83,7 @@ export default function MorningPlan() {
   const [mealInputs, setMealInputs] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
 
   const currentMain = mainPriority ?? existingSchedule?.main_priority ?? '';
   const currentSupportOne = supportOne ?? existingSchedule?.support_priorities?.[0] ?? '';
@@ -86,7 +92,7 @@ export default function MorningPlan() {
   const addTask = useMutation({
     mutationFn: () => {
       if (!taskTitle.trim()) throw new Error(t('newTask.errors.title'));
-      return api('/tasks', { method: 'POST', body: { title: taskTitle.trim(), priority: taskPrio, due_date: today } });
+      return api('/tasks', { method: 'POST', body: { title: taskTitle.trim(), priority: taskPrio, due_date: today, is_daily: true } });
     },
     onSuccess: () => {
       void markMorningPlanDone(localDateKey());
@@ -94,6 +100,21 @@ export default function MorningPlan() {
       setTaskTitle('');
       setErr(null);
       void qc.invalidateQueries({ queryKey: ['tasks', today] });
+      void refreshAll();
+    },
+    onError: (e) => setErr(errorMessage(e, t)),
+  });
+
+  const reviewTask = useMutation({
+    mutationFn: ({ task, action }: { task: Task; action: 'reschedule' | 'complete' | 'drop' }) => {
+      if (action === 'drop') return api(`/tasks/${task.id}`, { method: 'DELETE' });
+      if (action === 'complete') return api(`/tasks/${task.id}`, { method: 'PATCH', body: { completed: true } });
+      return api(`/tasks/${task.id}`, { method: 'PATCH', body: { due_date: rescheduleDates[task.id] || today } });
+    },
+    onSuccess: () => {
+      success();
+      void qc.invalidateQueries({ queryKey: ['unfinished-daily-tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
       void refreshAll();
     },
     onError: (e) => setErr(errorMessage(e, t)),
@@ -173,6 +194,7 @@ export default function MorningPlan() {
   }
 
   const carryOver = yesterdayReviewQ.data?.[0]?.tomorrow_priorities;
+  const unfinishedDaily = (unfinishedQ.data ?? []).filter((task) => task.is_daily);
   const mealNamesById = new Map((mealsQ.data ?? []).map((m) => [m.id, m.name]));
   const orderedSlots = focusMeal && SLOTS.includes(focusMeal as MealType)
     ? [focusMeal as MealType, ...SLOTS.filter((s) => s !== focusMeal)]
@@ -192,6 +214,30 @@ export default function MorningPlan() {
           <Text size="xs" color="#C9A24B" weight="700" style={{ letterSpacing: 1.4 }}>{t('morningPlan.carryOverTitle')}</Text>
           <Text size="sm" color="#FFFFFF" style={{ marginTop: 4 }}>{carryOver}</Text>
         </Hero>
+      ) : null}
+
+      {unfinishedDaily.length > 0 ? (
+        <>
+          <SectionHeader title={t('morningPlan.unfinishedTitle')} />
+          <Text size="xs" muted>{t('morningPlan.unfinishedHint')}</Text>
+          {unfinishedDaily.map((task) => (
+            <Card key={task.id} className="gap-3">
+              <Text weight="600">{task.title}</Text>
+              <Text size="xs" muted>{t('morningPlan.plannedFor', { date: prettyDate(task.due_date!) })}</Text>
+              <DateField
+                label={t('morningPlan.newDate')}
+                value={rescheduleDates[task.id] ?? today}
+                onChange={(date) => setRescheduleDates((current) => ({ ...current, [task.id]: date || today }))}
+                required
+              />
+              <Row>
+                <Button title={t('morningPlan.moveTask')} loading={reviewTask.isPending} onPress={() => reviewTask.mutate({ task, action: 'reschedule' })} />
+                <Button title={t('morningPlan.completeTask')} variant="ghost" onPress={() => reviewTask.mutate({ task, action: 'complete' })} />
+                <Button title={t('morningPlan.dropTask')} variant="ghost" onPress={() => reviewTask.mutate({ task, action: 'drop' })} />
+              </Row>
+            </Card>
+          ))}
+        </>
       ) : null}
 
       <SectionHeader title={t('morningPlan.prioritiesTitle')} />

@@ -4,6 +4,7 @@ import { addDays, diffDays, localDate, localHour, monthKey, WEEKDAY_NAMES, weekd
 export interface TaskRow {
   id: string; title: string; priority: 'low' | 'medium' | 'high'; due_date: string | null;
   completed_at: string | null; created_at: string; life_area_id: string | null; goal_id: string | null;
+  is_daily?: boolean;
 }
 export interface HabitRow {
   id: string; name: string; frequency: 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'custom';

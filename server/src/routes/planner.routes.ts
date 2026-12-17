@@ -75,6 +75,9 @@ plannerRouter.get('/tasks', validate(listTasksQuery, 'query'), asyncHandler(asyn
 
 plannerRouter.post('/tasks', validate(createTaskSchema), asyncHandler(async (req, res) => {
   await assertOwned(req.db!, 'goals', req.body.goal_id, req.userId!, 'Goal');
+  if (req.body.is_daily && (!req.body.due_date || req.body.recurrence_rule)) {
+    throw new AppError(400, 'BAD_REQUEST', 'A daily task needs a date and cannot recur');
+  }
   const { data, error } = await req.db!.from('tasks').insert({ ...req.body, user_id: req.userId! }).select().single();
   if (error) throw db500(error.message);
   created(res, data);

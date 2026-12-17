@@ -159,6 +159,8 @@ const base = {
     scheduleTitle: 'Today’s schedule & tasks',
     eventsToday: 'Calendar events', tasksToday: 'Tasks due today', noTasksToday: 'No tasks scheduled for today yet.',
     addTaskLabel: 'Add a task for today', addTaskPlaceholder: 'e.g. Call client, finish report', addTaskBtn: 'Add task',
+    unfinishedTitle: 'Unfinished daily tasks', unfinishedHint: 'Review these gently. Daily tasks are not treated as missed deadlines.',
+    plannedFor: 'Originally planned for {{date}}', newDate: 'Move to date', moveTask: 'Move', completeTask: 'Complete', dropTask: 'Drop',
     foodTitle: 'Daily food routine', foodSubtitle: 'Plan what you will eat today or log what you already had.',
     mealLogged: 'Logged', mealPlanned: 'Planned', mealOpen: 'Not planned',
     plannedLabel: 'Planned meal', confirmTaken: 'Yes, I took this',

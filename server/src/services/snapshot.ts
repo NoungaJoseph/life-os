@@ -33,7 +33,7 @@ export async function loadSnapshot(db: SupabaseClient, userId: string) {
   const sinceIso = `${since}T00:00:00Z`;
 
   const [tasks, habits, completions, goals, pillars, areaPillars, transformationAreas, transformationCheckins, incomes, expenses, debtPayments] = await Promise.all([
-    must<TaskRow[]>(db.from('tasks').select('id,title,priority,due_date,completed_at,created_at,life_area_id,goal_id')
+    must<TaskRow[]>(db.from('tasks').select('id,title,priority,due_date,completed_at,created_at,life_area_id,goal_id,is_daily')
       .eq('user_id', userId).or(`completed_at.is.null,completed_at.gte.${sinceIso}`).limit(2000)),
     must<HabitRow[]>(db.from('habits').select('id,name,frequency,days_of_week,target_per_period,start_date,paused_at,archived_at,life_area_id')
       .eq('user_id', userId).is('archived_at', null)),

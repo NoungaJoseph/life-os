@@ -88,6 +88,7 @@ export const updateMilestoneSchema = z.object({
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1).max(200), notes: z.string().trim().max(4000).optional(), priority: priority.optional(),
   due_date: isoDate.optional(), goal_id: uuid.optional(), life_area_id: uuid.optional(), recurrence_rule: z.enum(['weekly', 'monthly']).optional(),
+  is_daily: z.boolean().optional(),
 }).strict();
 export const updateTaskSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(), notes: nullable(z.string().trim().max(4000)), priority: priority.optional(),

@@ -165,6 +165,8 @@ const base: Deep<BaseCatalog> = {
     scheduleTitle: 'Programme et tâches du jour',
     eventsToday: 'Événements du calendrier', tasksToday: 'Tâches du jour', noTasksToday: 'Aucune tâche prévue aujourd’hui pour le moment.',
     addTaskLabel: 'Ajouter une tâche pour aujourd’hui', addTaskPlaceholder: 'ex. Appeler le client, finir le rapport', addTaskBtn: 'Ajouter la tâche',
+    unfinishedTitle: 'Tâches quotidiennes non terminées', unfinishedHint: 'Examinez-les sans pression. Elles ne sont pas traitées comme des échéances manquées.',
+    plannedFor: 'Initialement prévue le {{date}}', newDate: 'Déplacer à la date', moveTask: 'Déplacer', completeTask: 'Terminée', dropTask: 'Abandonner',
     foodTitle: 'Routine alimentaire du jour', foodSubtitle: 'Planifiez vos repas du jour ou notez ce que vous avez déjà mangé.',
     mealLogged: 'Enregistré', mealPlanned: 'Prévu', mealOpen: 'Non prévu',
     plannedLabel: 'Repas prévu', confirmTaken: 'Oui, j’ai pris ce repas',

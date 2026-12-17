@@ -58,6 +58,7 @@ export interface GoalView {
 export interface Task {
   id: string; title: string; notes?: string | null; priority: 'low' | 'medium' | 'high'; due_date: string | null;
   completed_at: string | null; goal_id: string | null; overdue?: boolean;
+  is_daily?: boolean;
   recurrence_rule?: 'weekly' | 'monthly' | null;
 }
 export interface DashboardHabit {
