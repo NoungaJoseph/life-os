@@ -39,7 +39,7 @@ async function activityStats(db: any, uid: string, from: string, to: string) {
 
 // ---- Reviews (weekly / monthly): stats are computed server-side, answers are the user's own words
 const reviewBody = z.object({
-  answers: z.record(z.string().max(4000)).default({}),
+  answers: z.record(z.string(), z.string().max(4000)).default({}),
   next_priorities: z.array(z.string().trim().min(1).max(200)).max(5).default([]),
 }).strict();
 const periodQuery = z.object({ date: isoDate.default(todayUtc) });

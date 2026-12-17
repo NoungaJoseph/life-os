@@ -17,15 +17,16 @@ export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.disable('x-powered-by');
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(
     cors({
       origin: (origin, cb) => {
         if (
           !origin ||
-          env.corsOrigins.includes('*') ||
+          (env.NODE_ENV !== 'production' && env.corsOrigins.includes('*')) ||
           env.corsOrigins.includes(origin) ||
-          /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+          (env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
         ) {
           return cb(null, true);
         }
@@ -35,7 +36,10 @@ export function createApp() {
       allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Payment-Signature', 'X-Nkwa-Signature', 'X-Webhook-Signature', 'X-Device-Id', 'X-Device-Name', 'X-Platform', 'Accept-Language'],
     }),
   );
-  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { (req as any).rawBody = buf.toString('utf8'); } }));
+  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => {
+    // Preserve exact bytes only for signed payment callbacks; never retain passwords or private journal bodies.
+    if (req.url?.startsWith('/webhooks/payments/')) (req as any).rawBody = buf.toString('utf8');
+  } }));
   app.use(
     pinoHttp({
       logger,

@@ -62,7 +62,7 @@ smartRouter.get('/goals-overview', asyncHandler(async (req, res) => {
   ok(res, s.goalViews);
 }));
 
-// ---------------- AI (Claude) ----------------
+// ---------------- AI coach ----------------
 const aiLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false,
   message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many AI requests. Wait a minute and try again.' } } });
 

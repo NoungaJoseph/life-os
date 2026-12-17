@@ -21,7 +21,7 @@ paymentWebhookRouter.post('/:provider', asyncHandler(async (req, res) => {
     const fapshi = fapshiConfig();
     if (!fapshi.apiEnabled) throw forbidden('Fapshi is not configured');
     const webhookSecret = env.FAPSHI_WEBHOOK_SECRET?.trim();
-    if (webhookSecret && signature && !verifyHmac(raw, signature, webhookSecret)) {
+    if (webhookSecret && !verifyHmac(raw, signature, webhookSecret)) {
       throw forbidden('Invalid webhook signature');
     }
 

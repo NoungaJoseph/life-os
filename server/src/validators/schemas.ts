@@ -27,7 +27,7 @@ export const updateProfileSchema = z.object({
   timezone: z.string().min(1).max(64).refine((tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }, 'Unknown time zone'),
   currency: z.string().length(3).toUpperCase(),
   language: z.string().min(2).max(10),
-  preferences: z.record(z.unknown()),
+  preferences: z.record(z.string(), z.unknown()),
   onboarding_completed: z.boolean(),
 }).partial().strict();
 
@@ -35,7 +35,7 @@ export const upsertVisionSchema = z.object({
   identity_statement: z.string().trim().max(2000).optional(),
   ideal_life: z.string().trim().max(4000).optional(),
   long_term_ambitions: z.string().trim().max(4000).optional(),
-  pillar_priorities: z.record(z.string().max(2000)).optional(),
+  pillar_priorities: z.record(z.string(), z.string().max(2000)).optional(),
 }).strict();
 export const setUserAreaSchema = z.object({ is_active: z.boolean() }).strict();
 

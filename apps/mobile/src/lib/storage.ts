@@ -25,9 +25,11 @@ export const secureGet = async (k: string): Promise<string | null> => {
   try {
     const val = await SecureStore.getItemAsync(safe);
     if (val !== null) return val;
-  } catch { /* fall through to AsyncStorage fallback */ }
+  } catch { /* try one-time migration from the legacy unencrypted store */ }
   try {
-    return await AsyncStorage.getItem(safe);
+    const legacy = await AsyncStorage.getItem(safe);
+    if (legacy !== null) { await SecureStore.setItemAsync(safe, legacy); await AsyncStorage.removeItem(safe); }
+    return legacy;
   } catch {
     return null;
   }
@@ -39,13 +41,8 @@ export const secureSet = async (k: string, v: string): Promise<void> => {
     await AsyncStorage.setItem(k, v);
     return;
   }
-  try {
-    await SecureStore.setItemAsync(safe, v);
-    await AsyncStorage.removeItem(safe).catch(() => undefined);
-    return;
-  } catch {
-    await AsyncStorage.setItem(safe, v);
-  }
+  await SecureStore.setItemAsync(safe, v);
+  await AsyncStorage.removeItem(safe).catch(() => undefined);
 };
 
 export const secureDel = async (k: string): Promise<void> => {
