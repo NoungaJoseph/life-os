@@ -64,8 +64,8 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionHeader title={tr('profile.myLife')} />
-      <Card onPress={() => router.push('/(tabs)/areas')}><Text weight="600">{tr('profile.lifeAreas')}</Text><Text size="sm" muted>{tr('profile.lifeAreasHint')}</Text></Card>
-      <Card onPress={() => router.push('/(tabs)/goals')}><Text weight="600">{tr('profile.goalsHabits')}</Text><Text size="sm" muted>{tr('profile.goalsHabitsHint')}</Text></Card>
+      <Card onPress={() => router.push('/areas')}><Text weight="600">{tr('profile.lifeAreas')}</Text><Text size="sm" muted>{tr('profile.lifeAreasHint')}</Text></Card>
+      <Card onPress={() => router.push('/goals')}><Text weight="600">{tr('profile.goalsHabits')}</Text><Text size="sm" muted>{tr('profile.goalsHabitsHint')}</Text></Card>
       <SectionHeader title={tr('profile.guidance')} />
       <Button title={tr('guide.title')} variant="ghost" icon="help-circle-outline" onPress={() => router.push('/guide')} />
       <Button title={tr('profile.morningPlan')} variant="ghost" icon="sunny-outline" onPress={() => router.push('/morning-plan')} />
