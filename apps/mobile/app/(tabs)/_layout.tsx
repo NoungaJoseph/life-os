@@ -63,8 +63,8 @@ export default function AppLayout() {
         },
       }}>
         {renderTabScreen(TAB_DEFS[0])}
-        <Tabs.Screen name="areas" options={{ tabBarButton: () => null }} />
-        <Tabs.Screen name="goals" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="areas" options={{ tabBarItemStyle: { display: 'none' } }} />
+        <Tabs.Screen name="goals" options={{ tabBarItemStyle: { display: 'none' } }} />
         {TAB_DEFS.slice(1).map((d) => renderTabScreen(d))}
       </Tabs>
 
