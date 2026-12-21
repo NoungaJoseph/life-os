@@ -36,7 +36,6 @@ test('renderMonthlyReportPdf produces valid 4-page PDF with charts in EN and FR'
     waterLogs: [],
     workoutLogs: [],
     readingSessions: [],
-    screenTime: [],
     dailyReviews: [{ review_date: '2026-11-05', wins: 'Great momentum', lessons: 'Keep bedtime steady', rating: 4 }],
     transformationAreaCount: 1,
     transformationCheckins: [{ week_start: '2026-11-02', current_score: 6 }],

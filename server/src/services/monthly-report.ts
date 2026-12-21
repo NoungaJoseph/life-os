@@ -65,7 +65,6 @@ export interface MonthlyReportData {
     avg_water_ml: number;
     workouts: number;
     reading_minutes: number;
-    screen_time_minutes: number;
   };
   transformation: {
     area_count: number;
@@ -98,7 +97,6 @@ export interface MonthlyReportInputs {
   waterLogs: { logged_on: string; amount_ml: number }[];
   workoutLogs: { logged_on: string; is_rest_day: boolean }[];
   readingSessions: { session_on: string; minutes: number }[];
-  screenTime: { used_on: string; minutes: number }[];
   dailyReviews: { review_date: string; wins: string | null; lessons: string | null; rating: number | null }[];
   transformationAreaCount: number;
   transformationCheckins: { week_start: string; current_score: number }[];
@@ -275,7 +273,6 @@ export function buildMonthlyReport(input: MonthlyReportInputs): MonthlyReportDat
   const waterDays = Math.max(1, new Set(monthWater.map((w) => w.logged_on)).size);
   const workouts = input.workoutLogs.filter((w) => inMonth(w.logged_on) && !w.is_rest_day).length;
   const readingMinutes = input.readingSessions.filter((r) => inMonth(r.session_on)).reduce((s, r) => s + Number(r.minutes || 0), 0);
-  const screenMinutes = input.screenTime.filter((u) => inMonth(u.used_on)).reduce((s, u) => s + Number(u.minutes || 0), 0);
 
   // Transformation trajectory
   const byWeek = new Map<string, number[]>();
@@ -355,7 +352,6 @@ export function buildMonthlyReport(input: MonthlyReportInputs): MonthlyReportDat
       avg_water_ml: monthWater.length ? Math.round(waterTotal / waterDays) : 0,
       workouts,
       reading_minutes: readingMinutes,
-      screen_time_minutes: screenMinutes,
     },
     transformation: {
       area_count: input.transformationAreaCount,
@@ -389,7 +385,7 @@ export async function loadMonthlyReport(db: SupabaseClient, userId: string, mont
   const [
     pillarsRes, areasRes, areaPillarsRes, tasks, habits, completions, goals,
     income, expenses, budgets, foodLogs, waterLogs, workoutLogs, readingSessions,
-    screenTime, dailyReviews, tAreas, tCheckins,
+    dailyReviews, tAreas, tCheckins,
   ] = await Promise.all([
     db.from('life_pillars').select('id,name').order('sort_order'),
     db.from('life_areas').select('id,name').order('sort_order'),
@@ -405,7 +401,6 @@ export async function loadMonthlyReport(db: SupabaseClient, userId: string, mont
     safeList<{ logged_on: string; amount_ml: number }>(db.from('water_logs').select('logged_on,amount_ml').eq('user_id', userId).gte('logged_on', start).lte('logged_on', end)),
     safeList<{ logged_on: string; is_rest_day: boolean }>(db.from('workout_logs').select('logged_on,is_rest_day').eq('user_id', userId).gte('logged_on', start).lte('logged_on', end)),
     safeList<{ session_on: string; minutes: number }>(db.from('reading_sessions').select('session_on,minutes').eq('user_id', userId).gte('session_on', start).lte('session_on', end)),
-    safeList<{ used_on: string; minutes: number }>(db.from('screen_time_usage').select('used_on,minutes').eq('user_id', userId).gte('used_on', start).lte('used_on', end)),
     safeList<{ review_date: string; wins: string | null; lessons: string | null; rating: number | null }>(db.from('daily_reviews').select('review_date,wins,lessons,rating').eq('user_id', userId).gte('review_date', start).lte('review_date', end).order('review_date')),
     safeList<{ id: string }>(db.from('transformation_areas').select('id').eq('user_id', userId)),
     safeList<{ week_start: string; current_score: number }>(db.from('transformation_checkins').select('week_start,current_score').eq('user_id', userId).gte('week_start', addDays(start, -7)).lte('week_start', end)),
@@ -440,7 +435,6 @@ export async function loadMonthlyReport(db: SupabaseClient, userId: string, mont
     waterLogs,
     workoutLogs,
     readingSessions,
-    screenTime,
     dailyReviews,
     transformationAreaCount: tAreas.length,
     transformationCheckins: tCheckins,

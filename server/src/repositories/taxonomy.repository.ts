@@ -15,7 +15,7 @@ const DEFAULT_PILLARS = [
 const DEFAULT_AREAS = [
   { slug: 'work', name: 'Work and Professional Life', description: 'Responsibilities, priorities, deliverables and achievements.', sort_order: 1 },
   { slug: 'communication', name: 'Communication and Personal Development', description: 'Speaking, listening, vocabulary and presentation practice.', sort_order: 2 },
-  { slug: 'social-media', name: 'Social Media and Social Life', description: 'Platforms, content calendar and screen-time goals.', sort_order: 3 },
+  { slug: 'social-media', name: 'Social Media and Social Life', description: 'Social platforms and content calendars.', sort_order: 3 },
   { slug: 'food-shopping', name: 'Food Shopping and Meal Preparation', description: 'Grocery lists, inventory and meal prep.', sort_order: 4 },
   { slug: 'nutrition', name: 'Nutrition and Healthy Eating', description: 'Meal planning, food diary and water tracking.', sort_order: 5 },
   { slug: 'fitness', name: 'Fitness and Physical Activity', description: 'Workouts, walking, recreation and recovery.', sort_order: 6 },

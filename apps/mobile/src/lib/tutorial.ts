@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { Preferences, Profile } from './types';
 
-export const TIP_SCREENS = ['home', 'goals', 'planner', 'habits', 'finance', 'wallet', 'vault', 'groups', 'transformation', 'screenTime', 'settings'] as const;
+export const TIP_SCREENS = ['home', 'goals', 'planner', 'habits', 'finance', 'wallet', 'vault', 'groups', 'transformation', 'settings'] as const;
 export type TipScreen = typeof TIP_SCREENS[number];
 const prefix = (userId: string) => `mylifeos:tutorial:${userId}`;
 const tourKey = (userId: string) => `${prefix(userId)}:tour`;

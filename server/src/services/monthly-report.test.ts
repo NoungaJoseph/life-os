@@ -66,7 +66,6 @@ test('buildMonthlyReport computes deltas, pillar map, worked/neglected areas, he
     waterLogs: [{ logged_on: '2026-11-05', amount_ml: 1500 }],
     workoutLogs: [{ logged_on: '2026-11-05', is_rest_day: false }],
     readingSessions: [{ session_on: '2026-11-05', minutes: 40 }],
-    screenTime: [{ used_on: '2026-11-05', minutes: 60 }],
     dailyReviews: [{ review_date: '2026-11-05', wins: 'Finished 5k', lessons: 'Prep breakfast earlier', rating: 5 }],
     transformationAreaCount: 1,
     transformationCheckins: [{ week_start: '2026-11-02', current_score: 7 }],

@@ -134,7 +134,7 @@ export const tabsEn = {
     area: {
       work: { name: 'Work and Professional Life', description: 'Responsibilities, priorities, deliverables and achievements.' },
       communication: { name: 'Communication and Personal Development', description: 'Speaking, listening, vocabulary and presentation practice.' },
-      'social-media': { name: 'Social Media and Social Life', description: 'Platforms, content calendar and screen-time goals.' },
+      'social-media': { name: 'Social Media and Social Life', description: 'Social platforms and content calendars.' },
       'food-shopping': { name: 'Food Shopping and Meal Preparation', description: 'Grocery lists, inventory and meal prep.' },
       nutrition: { name: 'Nutrition and Healthy Eating', description: 'Meal planning, food diary and water tracking.' },
       fitness: { name: 'Fitness and Physical Activity', description: 'Workouts, walking, recreation and recovery.' },

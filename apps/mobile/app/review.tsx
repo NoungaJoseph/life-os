@@ -91,7 +91,6 @@ type MonthlyReportData = {
     avg_water_ml: number;
     workouts: number;
     reading_minutes: number;
-    screen_time_minutes: number;
   };
   transformation: { area_count: number; scores: { week_start: string; avg_score: number }[] };
   reflections: { wins: string[]; lessons: string[]; next_month_focus: string[] };

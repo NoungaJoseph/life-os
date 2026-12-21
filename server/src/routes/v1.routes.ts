@@ -26,7 +26,6 @@ import { groupsRouter } from './groups.routes';
 import { savingsRouter } from './savings.routes';
 import { familySavingsRouter } from './family-savings.routes';
 import { transformationRouter } from './transformation.routes';
-import { screenTimeRouter } from './screen-time.routes';
 import { reportsRouter } from './reports.routes';
 
 export const v1Router = Router();
@@ -39,7 +38,6 @@ v1Router.use(groupsRouter);
 v1Router.use(savingsRouter);
 v1Router.use(familySavingsRouter);
 v1Router.use(transformationRouter);
-v1Router.use(screenTimeRouter);
 
 // Profile
 v1Router.get('/profile', asyncHandler(async (req, res) => {
