@@ -225,9 +225,9 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
 }
 
 // ---------- Inputs ----------
-export function Button({ title, onPress, loading, disabled, variant = 'primary', icon }: {
+export function Button({ title, onPress, loading, disabled, variant = 'primary', icon, containerStyle }: {
   title: string; onPress: () => void; loading?: boolean; disabled?: boolean; variant?: 'primary' | 'ghost' | 'dark' | 'danger';
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap; containerStyle?: ViewStyle;
 }) {
   const t = useTheme();
   const fg = variant === 'primary' || variant === 'dark' ? '#F7F5ED' : variant === 'danger' ? t.error : t.text;
@@ -239,13 +239,13 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary',
     </View>
   );
   const base = { borderColor: border, borderWidth: variant === 'primary' ? 0 : 1, opacity: disabled || loading ? 0.5 : 1 };
-  return (
+  return <View style={containerStyle}>
     <Press onPress={() => { tap(); onPress(); }} disabled={disabled || loading} label={title}
-      className="min-h-[50px] items-center justify-center rounded-md py-3.5"
+      className={`min-h-[50px] items-center justify-center rounded-md py-3.5 ${containerStyle ? 'w-full' : ''}`}
       style={variant === 'primary' ? { ...base, ...shadow, backgroundColor: t.primaryDark } : { ...base, backgroundColor: variant === 'dark' ? t.primaryDark : 'transparent' }}>
       {content}
     </Press>
-  );
+  </View>;
 }
 
 export function Field({ label, error, multiline, onFocus, onBlur, right, left, hint, ...rest }: TextInputProps & { label: string; error?: string; right?: React.ReactNode; left?: React.ReactNode; hint?: string }) {

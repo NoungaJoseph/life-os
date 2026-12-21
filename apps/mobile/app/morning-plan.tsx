@@ -230,10 +230,10 @@ export default function MorningPlan() {
                 onChange={(date) => setRescheduleDates((current) => ({ ...current, [task.id]: date || today }))}
                 required
               />
-              <Row>
-                <Button title={t('morningPlan.moveTask')} loading={reviewTask.isPending} onPress={() => reviewTask.mutate({ task, action: 'reschedule' })} />
-                <Button title={t('morningPlan.completeTask')} variant="ghost" onPress={() => reviewTask.mutate({ task, action: 'complete' })} />
-                <Button title={t('morningPlan.dropTask')} variant="ghost" onPress={() => reviewTask.mutate({ task, action: 'drop' })} />
+              <Button title={t('morningPlan.moveTask')} loading={reviewTask.isPending} onPress={() => reviewTask.mutate({ task, action: 'reschedule' })} containerStyle={{ width: '100%' }} />
+              <Row gap={10}>
+                <Button title={t('morningPlan.completeTask')} variant="ghost" disabled={reviewTask.isPending} onPress={() => reviewTask.mutate({ task, action: 'complete' })} containerStyle={{ flex: 1 }} />
+                <Button title={t('morningPlan.dropTask')} variant="ghost" disabled={reviewTask.isPending} onPress={() => reviewTask.mutate({ task, action: 'drop' })} containerStyle={{ flex: 1 }} />
               </Row>
             </Card>
           ))}

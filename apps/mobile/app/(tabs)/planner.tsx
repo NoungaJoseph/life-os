@@ -17,6 +17,7 @@ import { CalendarEvent, Task } from '../../src/lib/types';
 import { useTheme } from '../../src/theme/useTheme';
 
 const isoUtc = (d: Date) => d.toISOString().slice(0, 10);
+const EVENT_KINDS: CalendarEvent['kind'][] = ['birthday', 'meeting', 'follow_up', 'reminder', 'event'];
 
 function JumpDateModal({
   visible,
@@ -165,6 +166,13 @@ export default function Planner() {
   const eventDates = new Set(allEvents.map((ev) => eventLocalDate(ev.starts_at)));
   const dayEvents = allEvents.filter((ev) => eventLocalDate(ev.starts_at) === date);
   const upcomingEvents = allEvents.filter((ev) => eventLocalDate(ev.starts_at) >= today && eventLocalDate(ev.starts_at) !== date);
+  const categorizedEvents = EVENT_KINDS.map((kind) => ({
+    kind,
+    events: [
+      ...dayEvents.filter((ev) => ev.kind === kind).map((ev) => ({ ev, showDate: false })),
+      ...upcomingEvents.filter((ev) => ev.kind === kind).map((ev) => ({ ev, showDate: true })),
+    ],
+  }));
 
   const confirmDelete = (task: Task) => {
     if (Platform.OS === 'web') { if (window.confirm(tr('planner.deleteConfirm', { title: task.title }))) del.mutate(task.id); return; }
@@ -307,20 +315,17 @@ export default function Planner() {
             onAction={() => router.push({ pathname: '/new-event', params: { date } })}
           />
         ) : (
-          <>
-            {dayEvents.length > 0 ? (
-              <View className="gap-2">
-                <Text size="xs" weight="700" color={t.gold}>{tr('planner.eventsOnDay')}</Text>
-                {dayEvents.map((ev) => <EventLine key={ev.id} ev={ev} />)}
+          categorizedEvents.map(({ kind, events }) => events.length === 0 ? null : (
+            <View key={kind} className="gap-1 border-b border-line pb-3 last:border-0 last:pb-0">
+              <View className="flex-row items-center justify-between py-1">
+                <Text size="sm" weight="700" color={kind === 'birthday' ? t.gold : t.text}>{tr(`planner.eventKinds.${kind}`)}</Text>
+                <Press onPress={() => router.push({ pathname: '/events', params: { kind } })} label={tr('planner.viewAllEvents')}>
+                  <Text size="xs" weight="600" color={t.primary}>{tr('planner.viewAllEvents')}</Text>
+                </Press>
               </View>
-            ) : null}
-            {upcomingEvents.length > 0 ? (
-              <View className={`gap-2 ${dayEvents.length > 0 ? 'mt-2 border-t border-line pt-3' : ''}`}>
-                <Text size="xs" weight="700" muted>{tr('planner.upcomingEvents')}</Text>
-                {upcomingEvents.map((ev) => <EventLine key={ev.id} ev={ev} showDate />)}
-              </View>
-            ) : null}
-          </>
+              {events.slice(0, 3).map(({ ev, showDate }) => <EventLine key={ev.id} ev={ev} showDate={showDate} />)}
+            </View>
+          ))
         )}
       </Card>
 
