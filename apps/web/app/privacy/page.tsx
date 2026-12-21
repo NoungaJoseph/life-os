@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return <MarketingShell><LegalPage title="Privacy Policy" updated="December 17, 2026" intro="This policy explains how MY LIFE OS collects, uses, shares, and protects information when you use our mobile apps and website.">
     <p className="legal-callout">You can <Link href="/delete-account">request account deletion</Link> at any time. The app also includes account deletion under Settings.</p>
+    <p>For details about browser storage and cookies, see our <Link href="/cookies">Cookie and Browser Storage Policy</Link>.</p>
 
     <section id="who-we-are"><h2>1. Who we are and how to contact us</h2>
       <p>MY LIFE OS is the name of the service. For privacy questions or requests, contact our support team at <a href="mailto:support@usefixam.com">support@usefixam.com</a> or call <a href="tel:+237682803006">+237 682 803 006</a>.</p>

@@ -37,7 +37,7 @@ export const formsEn = {
     errors: { title: 'Give the event a name', date: 'Choose a valid event date' },
   },
   onboarding: {
-    step: 'Step {{n}} of {{total}}', finish: 'Finish setup',
+    step: 'Step {{n}} of {{total}}', finish: 'Finish setup', quickIntro: 'A few quick questions to make your dashboard feel like yours. You can add more detail later.',
     titles: ['About you', 'Your life vision', 'Your five pillars', 'Your life areas', 'Your challenges', 'How you plan', 'Your first goals', 'Your routine'],
     name: 'Preferred name', timezone: 'Time zone', currency: 'Currency', language: 'Language',
     identity: 'What kind of person do you want to become?', idealLife: 'What does your ideal life look like?', ambitions: 'What are your biggest long-term ambitions?',
@@ -168,7 +168,7 @@ export const formsFr: typeof formsEn = {
     errors: { title: "Donnez un nom à l'événement", date: "Choisissez une date d'événement valide" },
   },
   onboarding: {
-    step: 'Étape {{n}} sur {{total}}', finish: 'Terminer la configuration',
+    step: 'Étape {{n}} sur {{total}}', finish: 'Terminer la configuration', quickIntro: 'Quelques questions simples pour personnaliser votre espace. Vous pourrez ajouter des d\u00E9tails plus tard.',
     titles: ['À propos de vous', 'Votre vision de vie', 'Vos cinq piliers', 'Vos domaines de vie', 'Vos difficultés', 'Votre façon de planifier', 'Vos premiers objectifs', 'Votre routine'],
     name: 'Prénom usuel', timezone: 'Fuseau horaire', currency: 'Devise', language: 'Langue',
     identity: 'Quel genre de personne voulez-vous devenir ?', idealLife: 'À quoi ressemble votre vie idéale ?', ambitions: 'Quelles sont vos plus grandes ambitions à long terme ?',

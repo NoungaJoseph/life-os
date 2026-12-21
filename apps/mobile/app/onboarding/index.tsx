@@ -14,7 +14,8 @@ import { wasIntroViewedThisSession } from '../../src/lib/tutorial';
 import { LifeArea, LifeVision, Pillar, Preferences, Profile, UserLifeArea } from '../../src/lib/types';
 import { useTheme } from '../../src/theme/useTheme';
 
-const STEP_COUNT = 8;
+const FULL_STEP_COUNT = 8;
+const QUICK_STEPS = [0, 3, 6] as const;
 const CURRENCIES = ['XAF', 'USD', 'EUR', 'NGN', 'GBP'];
 const LANGUAGES = ['en', 'fr'] as const;
 const DAYS: [number, string][] = [[1, 'mon'], [2, 'tue'], [3, 'wed'], [4, 'thu'], [5, 'fri'], [6, 'sat'], [0, 'sun']];
@@ -30,6 +31,7 @@ export default function Onboarding() {
   const lock = useLock();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const isEdit = edit === '1';
+  const stepCount = isEdit ? FULL_STEP_COUNT : QUICK_STEPS.length;
 
   const profileQ = useQuery({ queryKey: ['profile'], queryFn: () => api<Profile>('/profile') });
   const visionQ = useQuery({ queryKey: ['vision'], queryFn: () => api<LifeVision | null>('/life-vision') });
@@ -54,6 +56,7 @@ export default function Onboarding() {
   const [active, setActive] = useState<Record<string, boolean>>({});
   const [prefs, setPrefs] = useState<Preferences>({});
   const [goals, setGoals] = useState<NewGoal[]>([{ title: '', goal_type: 'long_term' }]);
+  const contentStep = isEdit ? step : QUICK_STEPS[step];
 
   const loaded = [profileQ, visionQ, pillarsQ, areasQ, userAreasQ].every((q) => q.isSuccess);
 
@@ -102,7 +105,7 @@ export default function Onboarding() {
   const fieldErr = (fieldKey: string) => (missingFields.includes(fieldKey) ? t('common.errors.required') : undefined);
 
   async function save(): Promise<void> {
-    switch (step) {
+    switch (contentStep) {
       case 0:
         await api('/profile', { method: 'PATCH', body: { display_name: name.trim(), timezone: timezone.trim(), currency, language } });
         break;
@@ -157,7 +160,7 @@ export default function Onboarding() {
   }
 
   async function next() {
-    const check = validateOnboardingStep(step, {
+    const check = validateOnboardingStep(contentStep, {
       isEdit,
       name,
       timezone,
@@ -183,7 +186,7 @@ export default function Onboarding() {
     setMissingFields([]);
     try {
       await save();
-      if (step === STEP_COUNT - 1) {
+      if (step === stepCount - 1) {
         await completeOnboarding();
       } else {
         setStep(step + 1);
@@ -195,22 +198,23 @@ export default function Onboarding() {
     }
   }
 
-  const last = step === STEP_COUNT - 1;
+  const last = step === stepCount - 1;
 
   return (
     <Screen bottomPad={40}>
       <View className="gap-3 border-b border-line pb-4">
         <View className="flex-row items-center justify-between">
           <Text size="xs" weight="700" color={th.gold} style={{ letterSpacing: 1.6 }}>
-            {t('onboarding.step', { n: step + 1, total: STEP_COUNT }).toUpperCase()}
+            {t('onboarding.step', { n: step + 1, total: stepCount }).toUpperCase()}
           </Text>
           <Pill label={t('common.appName')} tone="accent" />
         </View>
-        <Text size="xl" serif weight="700">{titles[step]}</Text>
-        <ProgressBar value={(step + 1) / STEP_COUNT} tone="accent" height={5} />
+        <Text size="xl" serif weight="700">{titles[contentStep]}</Text>
+        {!isEdit ? <Text size="sm" muted>{t('onboarding.quickIntro')}</Text> : null}
+        <ProgressBar value={(step + 1) / stepCount} tone="accent" height={5} />
       </View>
 
-      {step === 0 && (
+      {contentStep === 0 && (
         <Card className="gap-3">
           <Field
             label={t('onboarding.name')}
@@ -244,7 +248,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 1 && (
+      {contentStep === 1 && (
         <Card className="gap-3">
           <Field
             label={t('onboarding.identity')}
@@ -270,7 +274,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 2 && (
+      {contentStep === 2 && (
         <View className="gap-3">
           <Text size="sm" muted>{t('onboarding.pillarsIntro')}</Text>
           {pillarsQ.data!.map((p) => (
@@ -289,7 +293,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 3 && (
+      {contentStep === 3 && (
         <Card className="gap-3">
           <Text size="sm" muted>{t('onboarding.areasIntro')}</Text>
           <Row>
@@ -305,7 +309,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 4 && (
+      {contentStep === 4 && (
         <Card className="gap-3">
           <Field
             label={t('onboarding.obstacles')}
@@ -331,7 +335,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 5 && (
+      {contentStep === 5 && (
         <Card className="gap-3">
           <Text size="sm" muted>{t('onboarding.planningIntro')}</Text>
           <Row>
@@ -347,7 +351,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 6 && (isEdit ? (
+      {contentStep === 6 && (isEdit ? (
         <Card><Text size="sm" muted>{t('onboarding.goalsEditIntro')}</Text></Card>
       ) : (
         <View className="gap-3">
@@ -381,7 +385,7 @@ export default function Onboarding() {
         </View>
       ))}
 
-      {step === 7 && (
+      {contentStep === 7 && (
         <Card className="gap-3">
           <TimeField
             label={t('onboarding.workStart')}

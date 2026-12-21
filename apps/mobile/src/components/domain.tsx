@@ -7,6 +7,7 @@ import { insightText, pillarName } from '../i18n/helpers';
 import { GoalView, Insight, PillarBalance } from '../lib/types';
 import { spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { InsightIllustration } from './InsightIllustration';
 import { Card, IconBadge, Pill, Press, ProgressBar, Text, Tone } from './ui';
 
 export const PACE_TONE: Record<GoalView['projection']['status'], Tone> = {
@@ -40,17 +41,20 @@ const KIND: Record<Insight['kind'], { icon: keyof typeof Ionicons.glyphMap; tone
 export function InsightCard({ insight, width }: { insight: Insight; width?: number }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
+  const router = useRouter();
   const k = KIND[insight.kind];
   const text = insightText(tr, insight);
   const color = { info: t.primary, accent: t.accent, warning: t.warning, success: t.success, error: t.error, neutral: t.textSecondary }[k.tone];
   return (
-    <Card style={{ width, gap: 10, minHeight: 168 }}>
+    <Card onPress={() => router.push({ pathname: '/insight/[id]', params: { id: insight.id } })} style={{ width, gap: 10, minHeight: 260 }}>
+      <InsightIllustration kind={insight.kind} />
       <View className="flex-row items-center gap-[10px]">
-        <IconBadge icon={k.icon} tone={k.tone} size={34} />
-        <Text size="xs" weight="700" color={color} style={{ letterSpacing: 1.4 }}>{tr(`domain.kind.${insight.kind}`).toUpperCase()}</Text>
+        <IconBadge icon={k.icon} tone={k.tone} size={30} />
+        <Text size="xs" weight="700" color={color} style={{ letterSpacing: 1.2 }}>{tr(`domain.kind.${insight.kind}`).toUpperCase()}</Text>
+        <View className="flex-1 items-end"><Text size="xs" weight="600" color={t.primary}>{tr('home.insightReadMore')}</Text></View>
       </View>
-      <Text weight="600" style={{ lineHeight: 22 }}>{text.title}</Text>
-      <Text size="sm" muted>{text.body}</Text>
+      <Text weight="600" style={{ lineHeight: 22 }} numberOfLines={2}>{text.title}</Text>
+      <Text size="sm" muted numberOfLines={3}>{text.body}</Text>
     </Card>
   );
 }

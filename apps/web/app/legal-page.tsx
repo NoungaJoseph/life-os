@@ -16,6 +16,7 @@ export function LegalPage({ title, intro, updated, children }: {
     <div className="public-legal-body">{children}</div>
     <nav className="public-legal-related" aria-label="Related legal pages">
       <Link href="/privacy">Privacy policy</Link>
+      <Link href="/cookies">Cookie policy</Link>
       <Link href="/terms">Terms of use</Link>
       <Link href="/delete-account">Delete account</Link>
       <Link href="/support">Support</Link>

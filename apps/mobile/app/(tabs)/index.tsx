@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { BalanceBar, GoalRow, InsightCard } from '../../src/components/domain';
@@ -25,12 +25,28 @@ export default function Home() {
   const { t: tr } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insightCarousel = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [activeInsight, setActiveInsight] = useState(0);
+  const insightWidth = Math.min(300, width - 56);
   const q = useDashboard();
   const toggleTask = useToggleTask();
   const toggleHabit = useToggleHabit();
   const evening = useEveningCheckinState();
   const routine = useRoutineState();
   const lock = useLock();
+
+  useEffect(() => {
+    const count = q.data?.insights.length ?? 0;
+    if (count < 2) return;
+    const timer = setInterval(() => {
+      setActiveInsight((current) => {
+        const next = (current + 1) % count;
+        insightCarousel.current?.scrollTo({ x: next * (insightWidth + 12), animated: true });
+        return next;
+      });
+    }, 6500);
+    return () => clearInterval(timer);
+  }, [q.data?.insights.length, insightWidth]);
 
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <Screen><ErrorState message={q.error ? errorMessage(q.error, tr) : tr('home.loadError')} onRetry={() => void q.refetch()} /></Screen>;
@@ -56,27 +72,29 @@ export default function Home() {
     <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching} bottomPad={130}>
       <FirstVisitTip screen="home" />
       <FadeIn>
-        <View className="gap-4 border-b border-line pb-5">
+        <LinearGradient colors={['#263C35', '#17231F', '#141918']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ overflow: 'hidden', borderRadius: 22, padding: 20, gap: 17, borderWidth: 1, borderColor: '#3A5147' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -32, top: -48, width: 150, height: 150, borderRadius: 75, backgroundColor: '#D8B777', opacity: 0.09 }} />
           <View className="gap-1">
-            <Text size="xs" color={t.gold} weight="600" style={{ letterSpacing: 1.6 }}>{prettyDate(d.date).toUpperCase()}</Text>
-            <Text size="xl" weight="700">{tr('home.greeting', { greeting: hello, name: d.display_name ?? tr('home.there') })}</Text>
-            <Text size="sm" muted>
-              {d.summary.tasks_open > 0 ? tr('home.toDo', { count: d.summary.tasks_open }) : tr('home.nothingPending')} · {tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due })}
-            </Text>
+            <Text size="xs" color="#D9BD82" weight="600" style={{ letterSpacing: 1.5 }}>{prettyDate(d.date).toUpperCase()}</Text>
+            <Text size="xl" weight="700" color="#F8F6EF">{tr('home.greeting', { greeting: hello, name: d.display_name ?? tr('home.there') })}</Text>
+            <Text size="sm" color="#C4CEC8">{d.summary.tasks_open > 0 ? tr('home.toDo', { count: d.summary.tasks_open }) : tr('home.nothingPending')} ? {tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due })}</Text>
           </View>
-          <View className="gap-2 rounded-md bg-surface-alt px-4 py-3">
-            <View className="flex-row items-end justify-between gap-4">
-              <View className="flex-1">
-                <Text size="xs" muted weight="600" style={{ letterSpacing: 1.2 }}>{tr('home.momentum')}</Text>
-                <Text size="xs" muted numberOfLines={1}>{intention}</Text>
+          <View style={{ height: 1, backgroundColor: '#FFFFFF1C' }} />
+          <View className="gap-2">
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-1 gap-1">
+                <Text size="xs" color="#D9BD82" weight="700" style={{ letterSpacing: 1.4 }}>{tr('home.momentum')}</Text>
+                <Text size="sm" color="#D8DFDA" numberOfLines={2}>{d.momentum === null ? tr('home.momentumHint') : intention}</Text>
               </View>
-              <Text size="lg" weight="700">{d.momentum ?? '—'}{d.momentum !== null ? '%' : ''}</Text>
+              <View className="min-w-[64px] items-center rounded-xl border border-[#D9BD8250] bg-[#D9BD8215] px-3 py-2">
+                <Text size="lg" weight="700" color="#F1D89E">{d.momentum ?? '\u2014'}{d.momentum !== null ? '%' : ''}</Text>
+              </View>
             </View>
-            <ProgressBar value={(d.momentum ?? 0) / 100} tone="accent" height={5} />
+            <ProgressBar value={(d.momentum ?? 0) / 100} tone="accent" height={6} />
           </View>
-        </View>
+        </LinearGradient>
       </FadeIn>
-      {d.momentum === null && <Text size="xs" muted>{tr('home.momentumHint')}</Text>}
 
       {setupDone < setup.length && <Card className="gap-3">
         <View className="flex-row items-center justify-between"><Text weight="700">{tr('tutorial.checklist.title')}</Text><Pill label={tr('tutorial.checklist.body', { done: setupDone, total: setup.length })} tone="accent" /></View>
@@ -91,10 +109,16 @@ export default function Home() {
       {d.insights.length > 0 && (
         <FadeIn delay={80}>
           <SectionHeader title={tr('home.insights')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} snapToInterval={Math.min(300, width - 56) + 12} decelerationRate="fast"
+          <ScrollView ref={insightCarousel} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} snapToInterval={insightWidth + 12} decelerationRate="fast"
+            onMomentumScrollEnd={(event) => setActiveInsight(Math.round(event.nativeEvent.contentOffset.x / (insightWidth + 12)))}
             contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingRight: 8 }}>
-            {d.insights.map((i) => <InsightCard key={i.id} insight={i} width={Math.min(300, width - 56)} />)}
+            {d.insights.map((i) => <InsightCard key={i.id} insight={i} width={insightWidth} />)}
           </ScrollView>
+          {d.insights.length > 1 ? <View className="mt-2 flex-row justify-center gap-2">
+            {d.insights.map((insight, index) => <Press key={insight.id} label={`${tr('home.insightSlide')} ${index + 1}`} onPress={() => { setActiveInsight(index); insightCarousel.current?.scrollTo({ x: index * (insightWidth + 12), animated: true }); }}>
+              <View style={{ height: 7, width: index === activeInsight ? 20 : 7, borderRadius: 4, backgroundColor: index === activeInsight ? t.gold : t.border }} />
+            </Press>)}
+          </View> : null}
         </FadeIn>
       )}
 
