@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { BalanceBar, GoalRow, InsightCard } from '../../src/components/domain';
 import { FirstVisitTip } from '../../src/components/Tutorial';
 import {
@@ -72,28 +73,33 @@ export default function Home() {
     <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching} bottomPad={130}>
       <FirstVisitTip screen="home" />
       <FadeIn>
-        <LinearGradient colors={['#263C35', '#17231F', '#141918']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ overflow: 'hidden', borderRadius: 22, padding: 20, gap: 17, borderWidth: 1, borderColor: '#3A5147' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -32, top: -48, width: 150, height: 150, borderRadius: 75, backgroundColor: '#D8B777', opacity: 0.09 }} />
-          <View className="gap-1">
-            <Text size="xs" color="#D9BD82" weight="600" style={{ letterSpacing: 1.5 }}>{prettyDate(d.date).toUpperCase()}</Text>
-            <Text size="xl" weight="700" color="#F8F6EF">{tr('home.greeting', { greeting: hello, name: d.display_name ?? tr('home.there') })}</Text>
-            <Text size="sm" color="#C4CEC8">{d.summary.tasks_open > 0 ? tr('home.toDo', { count: d.summary.tasks_open }) : tr('home.nothingPending')} ? {tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due })}</Text>
-          </View>
-          <View style={{ height: 1, backgroundColor: '#FFFFFF1C' }} />
-          <View className="gap-2">
-            <View className="flex-row items-center justify-between gap-3">
-              <View className="flex-1 gap-1">
-                <Text size="xs" color="#D9BD82" weight="700" style={{ letterSpacing: 1.4 }}>{tr('home.momentum')}</Text>
-                <Text size="sm" color="#D8DFDA" numberOfLines={2}>{d.momentum === null ? tr('home.momentumHint') : intention}</Text>
-              </View>
-              <View className="min-w-[64px] items-center rounded-xl border border-[#D9BD8250] bg-[#D9BD8215] px-3 py-2">
-                <Text size="lg" weight="700" color="#F1D89E">{d.momentum ?? '\u2014'}{d.momentum !== null ? '%' : ''}</Text>
-              </View>
+        <View className="gap-5">
+          <View className="gap-2 border-b border-line pb-5">
+            <View className="flex-row items-center gap-2">
+              <Ionicons name="sunny-outline" size={15} color={t.gold} />
+              <Text size="xs" color={t.gold} weight="700" style={{ letterSpacing: 1.5 }}>{prettyDate(d.date).toUpperCase()}</Text>
             </View>
-            <ProgressBar value={(d.momentum ?? 0) / 100} tone="accent" height={6} />
+            <Text size="lg" serif color={t.textSecondary}>{hello},</Text>
+            <Text size="xxl" serif weight="700" color={t.text} numberOfLines={1}>{d.display_name ?? tr('home.there')}</Text>
+            <Text size="sm" muted>{d.summary.tasks_open > 0 ? tr('home.toDo', { count: d.summary.tasks_open }) : tr('home.nothingPending')} / {tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due })}</Text>
           </View>
-        </LinearGradient>
+
+          <View className="flex-row items-center gap-4 rounded-2xl border border-line bg-surface-alt p-4">
+            <View className="h-[72px] w-[72px] items-center justify-center">
+              <Svg width={72} height={72} viewBox="0 0 72 72">
+                <Circle cx={36} cy={36} r={28} fill="none" stroke={t.border} strokeWidth={5} />
+                <Circle cx={36} cy={36} r={28} fill="none" stroke={t.gold} strokeWidth={5} strokeLinecap="round"
+                  strokeDasharray={175.93} strokeDashoffset={175.93 * (1 - (d.momentum ?? 0) / 100)} rotation={-90} originX={36} originY={36} />
+              </Svg>
+              <View className="absolute items-center justify-center"><Text size="sm" weight="700">{d.momentum ?? '\u2014'}{d.momentum !== null ? '%' : ''}</Text></View>
+            </View>
+            <View className="flex-1 gap-1">
+              <Text size="xs" color={t.gold} weight="700" style={{ letterSpacing: 1.4 }}>{tr('home.momentum')}</Text>
+              <Text size="sm" weight="600" numberOfLines={2}>{d.momentum === null ? tr('home.momentumHint') : intention}</Text>
+              <Text size="xs" muted>{tr('home.momentumSubline')}</Text>
+            </View>
+          </View>
+        </View>
       </FadeIn>
 
       {setupDone < setup.length && <Card className="gap-3">
