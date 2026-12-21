@@ -65,7 +65,7 @@ export default function Home() {
   const hasData = d.priorities.length + d.habits.length + d.goals.length > 0;
   const setup = [
     { key: 'profile', done: true }, { key: 'goal', done: d.goals.length > 0 }, { key: 'habit', done: d.habits.length > 0 },
-    { key: 'money', done: false }, { key: 'pin', done: lock.hasPin === true },
+    { key: 'pin', done: lock.hasPin === true },
   ] as const;
   const setupDone = setup.filter((item) => item.done).length;
 
