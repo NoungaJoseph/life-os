@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
 import { adminClient, anonClient } from '../config/supabase';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -16,6 +17,18 @@ authRouter.use(rateLimit({ windowMs: 60_000, limit: Number(process.env.AUTH_RATE
 
 const sessionPayload = (s: { access_token: string; refresh_token: string; expires_in: number; expires_at?: number }, user: { id: string; email?: string | null }) =>
   ({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at, user: { id: user.id, email: user.email ?? null } });
+
+const webRegisterSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(8).max(128).regex(/[A-Za-z]/).regex(/\d/) }).strict();
+
+authRouter.post('/web-register', validate(webRegisterSchema), asyncHandler(async (req, res) => {
+  const { data, error } = await anonClient.auth.signUp({ email: req.body.email, password: req.body.password });
+  if (error) {
+    if (error.status === 429) throw new AppError(429, 'TOO_MANY_REQUESTS', 'Too many tries. Please wait a moment.');
+    logger.warn({ status: error.status }, 'web signup failed');
+    throw new AppError(400, 'REGISTER_FAILED', 'Could not create the account.');
+  }
+  created(res, { next: 'verify_email', email: req.body.email, ...(data?.session && data?.user ? { session: sessionPayload(data.session, data.user) } : {}) });
+}));
 
 authRouter.post('/register', validate(registerSchema), asyncHandler(async (req, res) => {
   const { first_name, last_name, email, phone, password } = req.body;
@@ -40,6 +53,20 @@ authRouter.post('/verify-otp', validate(verifyOtpSchema), asyncHandler(async (re
   }
   if (error || !data.session || !data.user) throw new AppError(400, 'BAD_OTP', 'This code is wrong or has expired.');
   ok(res, sessionPayload(data.session, data.user));
+}));
+
+authRouter.post('/refresh', asyncHandler(async (req, res) => {
+  const refresh_token = typeof req.body?.refresh_token === 'string' ? req.body.refresh_token : '';
+  if (!refresh_token) throw new AppError(401, 'UNAUTHORIZED', 'Please sign in again.');
+  const { data, error } = await anonClient.auth.refreshSession({ refresh_token });
+  if (error || !data.session || !data.user) throw new AppError(401, 'UNAUTHORIZED', 'Please sign in again.');
+  ok(res, sessionPayload(data.session, data.user));
+}));
+
+authRouter.post('/logout', asyncHandler(async (req, res) => {
+  const access_token = typeof req.body?.access_token === 'string' ? req.body.access_token : '';
+  if (access_token) await adminClient.auth.admin.signOut(access_token, 'local').catch(() => undefined);
+  ok(res, { signed_out: true });
 }));
 
 authRouter.post('/resend-otp', validate(resendSchema), asyncHandler(async (req, res) => {

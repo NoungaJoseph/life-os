@@ -78,7 +78,7 @@ Connect the repo and use `render.yaml`; set `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
 
 ```
 cd apps/mobile
-cp .env.example .env     # Supabase URL + anon key, API URL (use your LAN IP on a phone)
+cp .env.example .env     # API URL (use your LAN IP on a phone)
 npm install
 npx expo start
 ```
@@ -170,8 +170,7 @@ Reminders and quiet hours are stored through the API. With `ENABLE_SCHEDULER=tru
 ```
 cd apps/mobile
 npm i -g eas-cli && eas login && eas init
-eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR.supabase.co --visibility plaintext
-eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value YOUR_ANON_KEY --visibility plaintext
+# Supabase credentials stay on Render; the app uses the Render API.
 # edit EXPO_PUBLIC_API_URL in eas.json, then:
 eas build --profile preview --platform android    # installable APK
 ```

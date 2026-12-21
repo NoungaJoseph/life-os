@@ -1,20 +1,17 @@
-import { Session } from '@supabase/supabase-js';
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { AppSession, getAppSession, subscribeSession } from './sessionStore';
 
-const Ctx = createContext<{ session: Session | null; loading: boolean }>({ session: null, loading: true });
+const Ctx = createContext<{ session: AppSession | null; loading: boolean }>({ session: null, loading: true });
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<AppSession | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => sub.subscription.unsubscribe();
+    let mounted = true;
+    void getAppSession().then((value) => { if (mounted) { setSession(value); setLoading(false); } });
+    const unsubscribe = subscribeSession((value) => setSession(value));
+    return () => { mounted = false; unsubscribe(); };
   }, []);
 
   return <Ctx.Provider value={{ session, loading }}>{children}</Ctx.Provider>;

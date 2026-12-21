@@ -1,17 +1,17 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
-import { supabase } from './supabase';
+import { api, hasSession } from './api';
 
 /** Redirects to /login when signed out. Returns true once a session exists. */
 export function useRequireSession() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { if (!data.session) router.replace('/login'); else setReady(true); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { if (!s) router.replace('/login'); });
-    return () => data.subscription.unsubscribe();
+    if (hasSession()) setReady(true); else router.replace('/login');
+    const onStorage = () => { if (!hasSession()) router.replace('/login'); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [router]);
   return ready;
 }

@@ -1,9 +1,11 @@
 import { clearLocalPin } from './pin';
-import { supabase } from './supabase';
+import { publicApi } from './api';
+import { clearAppSession, getAppSession } from './sessionStore';
 
-/** Full sign out of this device: forget the PIN, end the Supabase session. The Gate then clears cached data. */
+/** Forget this device's PIN and API session. The Gate then clears cached data. */
 export async function signOutDevice() {
-  const { data } = await supabase.auth.getSession();
-  if (data.session) await clearLocalPin(data.session.user.id);
-  await supabase.auth.signOut();
+  const session = await getAppSession();
+  if (session) await clearLocalPin(session.user.id);
+  await clearAppSession();
+  if (session) void publicApi('/logout', { access_token: session.access_token }).catch(() => undefined);
 }

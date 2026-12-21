@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { adoptSession, AuthSession, publicApi } from '../lib/api';
-import { supabase } from '../lib/supabase';
 
 export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const router = useRouter();
@@ -26,9 +25,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         router.replace('/today');
         return;
       }
-      const { data, error: signUpError } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password });
-      if (signUpError) throw signUpError;
-      if (!data.session) { setInfo('Check your inbox for the confirmation email. Once confirmed, come back and sign in.'); return; }
+      const result = await publicApi<{ next: string; email: string; session?: AuthSession }>('/web-register', { email: email.trim().toLowerCase(), password });
+      if (!result.session) { setInfo('Check your inbox for the confirmation email. Once confirmed, come back and sign in.'); return; }
+      adoptSession(result.session);
       router.replace('/today');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.');

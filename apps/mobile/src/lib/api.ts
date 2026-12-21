@@ -1,5 +1,5 @@
 import { deviceInfo } from './device';
-import { supabase } from './supabase';
+import { AppSession, getAppSession, setAppSession } from './sessionStore';
 
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://lifeos-backend-gs37.onrender.com').replace(/\/+$/, '');
 
@@ -10,6 +10,7 @@ export class ApiError extends Error {
 }
 
 let onRevoked: (() => void) | null = null;
+let refreshInFlight: Promise<AppSession> | null = null;
 /** The Gate registers this so a device that was signed out from another phone drops back to the login screen. */
 export const setRevokedHandler = (fn: (() => void) | null) => { onRevoked = fn; };
 
@@ -40,16 +41,33 @@ async function send<T>(path: string, init: { method?: string; body?: unknown; he
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  return send<T>(path, init, data.session?.access_token);
+  let session = await getAppSession();
+  if (session && (session.expires_at ?? 0) * 1000 < Date.now() + 60_000) {
+    try {
+      refreshInFlight ??= refreshSession(session);
+      session = await refreshInFlight;
+    }
+    catch { await setAppSession(null); throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.'); }
+    finally { refreshInFlight = null; }
+  }
+  return send<T>(path, init, session?.access_token);
 }
 
 /** Calls that need no signed-in user: register, OTP, login, password reset. */
 export const publicApi = <T>(path: string, body: unknown) => send<T>(`/public/auth${path}`, { method: 'POST', body });
 
-export type AuthSession = { access_token: string; refresh_token: string; user: { id: string; email: string | null } };
-/** Hands the tokens the API returned to the Supabase client, which then keeps and refreshes them. */
+export type AuthSession = Omit<AppSession, 'expires_at'> & { expires_at?: number; expires_in?: number };
+function normalizedSession(s: AuthSession): AppSession {
+  return { ...s, user: { id: s.user.id, email: s.user.email ?? undefined }, expires_at: s.expires_at ?? Math.floor(Date.now() / 1000) + (s.expires_in ?? 3600) };
+}
+/** Store API-issued auth tokens locally; all Supabase operations stay on the API. */
 export async function adoptSession(s: AuthSession) {
-  const { error } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
-  if (error) throw new ApiError(401, 'INVALID_CREDENTIALS', error.message);
+  await setAppSession(normalizedSession(s));
+}
+
+async function refreshSession(session: AppSession): Promise<AppSession> {
+  const refreshed = await send<AuthSession>('/public/auth/refresh', { method: 'POST', body: { refresh_token: session.refresh_token } });
+  const next = normalizedSession(refreshed);
+  await setAppSession(next);
+  return next;
 }
