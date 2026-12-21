@@ -23,7 +23,7 @@ import {
 import { useTheme } from '../src/theme/useTheme';
 
 type Wallet = { id: string; balance: number; currency: string; daily_limit: number };
-type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string };
+type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string; goal_name?: string };
 type PaylinkConfig = {
   gateway?: 'sandbox' | 'fapshi' | 'nkwa' | 'unconfigured';
   payment_flow?: 'direct' | 'paylink';
@@ -418,7 +418,13 @@ export default function WalletScreen() {
         <Card key={item.id}>
           <View className="flex-row items-center justify-between">
             <View>
-              <Text weight="600">{t(`wallet.kind.${item.kind}`)}</Text>
+              <Text weight="600" numberOfLines={1}>
+                {item.goal_name && item.kind === 'savings_allocate'
+                  ? `${t('wallet.kind.savings_allocate')} ${item.goal_name}`
+                  : item.goal_name && item.kind === 'savings_release'
+                    ? `${t('wallet.kind.savings_release')} ${item.goal_name}`
+                    : t(`wallet.kind.${item.kind}`)}
+              </Text>
               <Text size="xs" muted>{new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium' }).format(new Date(item.created_at))}</Text>
             </View>
             <View className="items-end gap-1">

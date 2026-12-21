@@ -150,6 +150,10 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
         error.message,
       );
     }
-    created(res, data);
+    const goal = needsGoal
+      ? await adminClient.from('personal_savings_goals').select('name').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
+      : null;
+    if (goal?.error) throw new AppError(500, 'SAVINGS_ERROR', goal.error.message);
+    created(res, goal?.data?.name ? { ...data, goal_name: goal.data.name } : data);
   }));
 }

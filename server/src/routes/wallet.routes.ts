@@ -50,8 +50,33 @@ walletRouter.get('/wallet/transactions', validate(transactionListQuery, 'query')
     .limit(100);
   const paymentRows = reqRes.error ? [] : (reqRes.data ?? []);
   const merged = mergeWalletTransactions((data ?? []) as any[], paymentRows as any[], { status, kind });
-  const slice = merged.slice((page - 1) * pageSize, page * pageSize);
-  ok(res, slice, { page, pageSize, total: merged.length });
+  // Resolve personal savings goal IDs to names for the wallet history. This is
+  // display metadata only; the ledger entries and balances are left untouched.
+  const goalIds = [...new Set(merged.flatMap((row: any) => {
+    if (row.kind !== 'savings_allocate' && row.kind !== 'savings_release') return [];
+    const ids = [row.metadata?.goal_id, ...(Array.isArray(row.entries) ? row.entries.map((entry: any) => entry?.metadata?.goal_id) : [])];
+    return ids.filter((id): id is string => typeof id === 'string');
+  }))];
+  const goalNames = new Map<string, string>();
+  if (goalIds.length) {
+    const { data: goals, error: goalsError } = await adminClient
+      .from('personal_savings_goals')
+      .select('id,name')
+      .eq('user_id', req.userId!)
+      .in('id', goalIds);
+    if (goalsError) throw new AppError(500, 'WALLET_ERROR', goalsError.message);
+    for (const goal of goals ?? []) goalNames.set(goal.id, goal.name);
+  }
+  const enriched = merged.map((row: any) => {
+    let goalId = row.metadata?.goal_id;
+    if (typeof goalId !== 'string' && Array.isArray(row.entries)) {
+      goalId = row.entries.map((entry: any) => entry?.metadata?.goal_id).find((id: unknown) => typeof id === 'string');
+    }
+    const goalName = typeof goalId === 'string' ? goalNames.get(goalId) : undefined;
+    return goalName ? { ...row, goal_name: goalName } : row;
+  });
+  const slice = enriched.slice((page - 1) * pageSize, page * pageSize);
+  ok(res, slice, { page, pageSize, total: enriched.length });
 }));
 
 walletRouter.get('/wallet/paylink-config', asyncHandler(async (_req, res) => {
