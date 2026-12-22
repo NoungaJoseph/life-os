@@ -174,7 +174,7 @@ export default function ModuleScreen() {
                 return <Dropdown key={f.key} label={tr(f.label)} value={String(v)} placeholder={tr(f.label)} options={options} onChange={(value) => {
                   if (def.key === 'workoutLogs' && f.key === 'workout_id') {
                     const routine = workoutOptions.data?.find((item) => item.id === value);
-                    setVals((s) => ({ ...s, workout_id: value, name: routine?.name ?? '', kind: routine?.kind ?? '', duration_min: routine?.duration_min ? String(routine.duration_min) : '' }));
+                    setVals((s) => ({ ...s, workout_id: value, name: routine?.name ?? '', kind: routine?.kind ?? '', duration_min: routine?.duration_min ? String(routine.duration_min) : '', reps_completed: routine?.target_reps ? String(routine.target_reps) : '' }));
                   } else set(f.key, value);
                 }} />;
               }

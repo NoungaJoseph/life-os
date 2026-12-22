@@ -101,13 +101,13 @@ export const MODULES: ModuleDef[] = [
   mod('workouts', 'workouts', 'barbell-outline', 'workouts', 'body', 'name', [
     f('workouts', 'name', 'name', 'text', { required: true }),
     f('workouts', 'kind', 'kind', 'select', { options: opt('gym', 'home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), default: 'gym' }),
-    f('workouts', 'minutes', 'duration_min', 'number'), f('workouts', 'steps', 'instructions', 'multiline')],
-    { readOnlyBuiltIn: true, meta: (r, t) => join(lab(t, r.kind), lab(t, r.level), r.duration_min ? t('modules.meta.minutes', { n: r.duration_min }) : t('modules.meta.unknownMinutes'), !r.user_id && t('modules.meta.builtIn')) }),
+    f('workouts', 'minutes', 'duration_min', 'number'), f('workouts', 'reps', 'target_reps', 'number'), f('workouts', 'steps', 'instructions', 'multiline')],
+    { readOnlyBuiltIn: true, meta: (r, t) => join(lab(t, r.kind), lab(t, r.level), r.duration_min ? t('modules.meta.minutes', { n: r.duration_min }) : null, r.target_reps ? t('modules.meta.targetReps', { n: r.target_reps }) : null, !r.user_id && t('modules.meta.builtIn')) }),
   mod('workoutLogs', 'workout-logs', 'fitness-outline', 'workout-logs', 'body', 'name', [
-    f('workoutLogs', 'routine', 'workout_id', 'select', { options: [] }), f('workoutLogs', 'name', 'name', 'text', { required: true }), f('workoutLogs', 'minutes', 'duration_min', 'number'),
+    f('workoutLogs', 'routine', 'workout_id', 'select', { options: [] }), f('workoutLogs', 'name', 'name', 'text', { required: true }), f('workoutLogs', 'minutes', 'duration_min', 'number'), f('workoutLogs', 'reps', 'reps_completed', 'number'),
     f('workoutLogs', 'effort', 'intensity', 'select', { options: opt('easy', 'moderate', 'hard'), default: 'moderate' }),
     f('workoutLogs', 'rest', 'is_rest_day', 'toggle'), f('workoutLogs', 'date', 'logged_on', 'date', { today: true })],
-    { meta: (r, t) => join(D(r.logged_on), r.duration_min && t('modules.meta.minutes', { n: r.duration_min }), r.is_rest_day && t('modules.meta.restDay')) }),
+    { meta: (r, t) => join(D(r.logged_on), r.duration_min && t('modules.meta.minutes', { n: r.duration_min }), r.reps_completed && t('modules.meta.reps', { n: r.reps_completed }), r.is_rest_day && t('modules.meta.restDay')) }),
 
   mod('reading', 'reading', 'book-outline', 'reading-items', 'mind', 'title', [
     f('reading', 'title', 'title', 'text', { required: true }), f('reading', 'author', 'author', 'text'),

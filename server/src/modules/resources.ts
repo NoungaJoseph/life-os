@@ -96,9 +96,9 @@ export const resources: ResourceCfg[] = [
 
   // ---- Fitness (built-in routines are read-only)
   { path: 'workouts', table: 'workouts', label: 'Workout', order: [['created_at', true]], filters: ['kind', 'level'], required: ['name'], includeBuiltIn: true,
-    shape: { name: S(120), kind: E('gym', 'home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), level: E('beginner', 'intermediate', 'advanced'), equipment: T(120), duration_min: I(1, 600), instructions: T() } },
+    shape: { name: S(120), kind: E('gym', 'home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), level: E('beginner', 'intermediate', 'advanced'), equipment: T(120), duration_min: I(1, 600), target_reps: I(1, 100000), instructions: T() } },
   { path: 'workout-logs', table: 'workout_logs', label: 'Workout', order: [['logged_on', false], ['created_at', false]], filters: ['kind'], dateCol: 'logged_on', required: ['name'],
-    shape: { name: S(120), workout_id: U, kind: T(30), logged_on: D, duration_min: I(0, 1440), intensity: E('easy', 'moderate', 'hard'), is_rest_day: B, notes: T(1000) } },
+    shape: { name: S(120), workout_id: U, kind: T(30), logged_on: D, duration_min: I(0, 1440), reps_completed: I(0, 100000), intensity: E('easy', 'moderate', 'hard'), is_rest_day: B, notes: T(1000) } },
 
   // ---- Reading, study, reflection
   { path: 'reading-items', table: 'reading_items', label: 'Book', order: [['updated_at', false]], filters: ['status'], required: ['title'],

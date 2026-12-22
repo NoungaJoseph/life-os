@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -20,11 +20,19 @@ export default function Home() {
   const followUp = useQuery({ queryKey: ['module-followup-today'], queryFn: () => api<any>('/modules/follow-up/today') });
   const toggleTask = useToggleTask();
   const toggleHabit = useToggleHabit();
+  const activeGoals = (q.data?.goals ?? []).filter((item) => item.status === 'active');
+  const [goalIndex, setGoalIndex] = useState(0);
+  useEffect(() => {
+    setGoalIndex((index) => activeGoals.length ? index % activeGoals.length : 0);
+    if (activeGoals.length < 2) return;
+    const timer = setInterval(() => setGoalIndex((index) => (index + 1) % activeGoals.length), 6000);
+    return () => clearInterval(timer);
+  }, [activeGoals.length]);
 
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <Screen><ErrorState message={q.error ? errorMessage(q.error, tr) : tr('home.loadError')} onRetry={() => void q.refetch()} /></Screen>;
   const d = q.data;
-  const goal = d.goals.find((item) => item.status !== 'completed' && item.status !== 'abandoned');
+  const goal = activeGoals[goalIndex];
   const progress = goal ? Math.max(0, Math.min(100, Math.round(goal.progress * 100))) : d.momentum ?? 0;
   const focusTitle = goal?.title ?? tr('home.focusEmptyTitle');
   const focusSubtitle = goal ? tr('home.goalTarget', { pct: progress }) : tr('home.focusEmptyBody');
@@ -55,10 +63,10 @@ export default function Home() {
         </View>
       </FadeIn>
 
-      <FadeIn delay={45}>
+      <FadeIn key={goal?.id ?? 'today-focus'} delay={45}>
         <Press onPress={() => router.push(goal ? ({ pathname: '/goal/[id]', params: { id: goal.id } } as never) : '/goals')}>
           <LinearGradient colors={['#3047B5', '#263B9C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={{ borderRadius: 16, padding: spacing.lg, minHeight: 226, justifyContent: 'space-between', overflow: 'hidden' }}>
+            style={{ marginHorizontal: -spacing.lg, borderRadius: 0, padding: spacing.lg, minHeight: 226, justifyContent: 'space-between', overflow: 'hidden' }}>
             <View style={{ position: 'absolute', right: -38, top: -34, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(8,20,74,0.22)' }} />
             <View className="flex-row items-center justify-between">
               <Text size="sm" color="#FFFFFF" weight="600">{goal ? tr('home.featuredGoal') : tr('home.focusToday')}</Text>
@@ -75,6 +83,7 @@ export default function Home() {
               </View>
               <View style={{ height: 6, backgroundColor: 'rgba(255,255,255,0.28)', borderRadius: 4, overflow: 'hidden' }}><View style={{ width: `${progress}%`, height: 6, backgroundColor: '#FFFFFF', borderRadius: 4 }} /></View>
               <View className="flex-row justify-between"><Text size="xs" color="#DCE3FF">{tr('home.todayAtAGlance', { count: d.summary.habits_done, total: d.summary.habits_due })}</Text><Text size="xs" color="#FFFFFF" weight="600">{progress}%</Text></View>
+              {activeGoals.length > 1 ? <View className="flex-row justify-center gap-1.5">{activeGoals.map((item, index) => <View key={item.id} style={{ width: index === goalIndex ? 14 : 5, height: 5, borderRadius: 3, backgroundColor: index === goalIndex ? '#FFFFFF' : 'rgba(255,255,255,0.45)' }} />)}</View> : null}
             </View>
           </LinearGradient>
         </Press>
@@ -139,9 +148,15 @@ export default function Home() {
           <SectionHeader title={tr('home.lifeFollowUp')} />
           <Press onPress={() => router.push('/module/water')}><Text size="sm" weight="600">{tr('home.waterFollowUp', { amount: followUp.data.water.consumed_ml, target: followUp.data.water.target_ml })}</Text></Press>
           {followUp.data.projects.overdue_tasks.length ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projectTasks', { count: followUp.data.projects.overdue_tasks.length })}</Text></Press> : null}
+          {followUp.data.projects.active_count ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projects', { count: followUp.data.projects.active_count })}</Text></Press> : null}
           {followUp.data.work.due.length ? <Press onPress={() => router.push('/module/work')}><Text size="sm" muted>{tr('modules.followUp.work', { count: followUp.data.work.due.length })}</Text></Press> : null}
           {followUp.data.grocery.outstanding.length ? <Press onPress={() => router.push('/module/grocery')}><Text size="sm" muted>{tr('modules.followUp.grocery', { count: followUp.data.grocery.outstanding.length })}</Text></Press> : null}
           {followUp.data.inventory.expiring_soon.length ? <Press onPress={() => router.push('/module/inventory')}><Text size="sm" muted>{tr('modules.followUp.inventory', { count: followUp.data.inventory.expiring_soon.length })}</Text></Press> : null}
+          {followUp.data.content.open.length ? <Press onPress={() => router.push('/module/social')}><Text size="sm" muted>{tr('modules.followUp.content', { count: followUp.data.content.open.length })}</Text></Press> : null}
+          {followUp.data.reading.open.length ? <Press onPress={() => router.push('/module/reading')}><Text size="sm" muted>{tr('modules.followUp.reading', { count: followUp.data.reading.open.length })}</Text></Press> : null}
+          {followUp.data.learning.recent_notes.length ? <Press onPress={() => router.push('/module/notes')}><Text size="sm" muted>{tr('modules.followUp.learning', { count: followUp.data.learning.recent_notes.length })}</Text></Press> : null}
+          {followUp.data.relationships.due.length ? <Press onPress={() => router.push('/module/relationships')}><Text size="sm" muted>{tr('modules.followUp.relationships', { count: followUp.data.relationships.due.length })}</Text></Press> : null}
+          {followUp.data.reminders.today.length ? <Press onPress={() => router.push('/module/reminders')}><Text size="sm" muted>{tr('modules.followUp.reminders', { count: followUp.data.reminders.today.length })}</Text></Press> : null}
           <Press onPress={() => router.push('/module/workout-logs')}><Text size="sm" muted>{tr('modules.followUp.workout', { count: followUp.data.workouts.done_this_week, target: followUp.data.workouts.target_weekly })}</Text></Press>
           <Press onPress={() => router.push('/module/food-logs')}><Text size="sm" muted>{tr('modules.followUp.food', { count: followUp.data.food_logs.count })}</Text></Press>
         </Card> : null}

@@ -74,7 +74,9 @@ export default function Areas() {
 
       <SectionHeader title={tr('areas.yourAreas')} />
       {areas.data.map((a, i) => {
-        const on = pending?.id === a.id ? pending.is_active : active.get(a.id) ?? false;
+        // New default areas may not have a user_life_areas row until toggled.
+        // Treat missing preferences as active so the complete map is visible.
+        const on = pending?.id === a.id ? pending.is_active : active.get(a.id) ?? true;
         const txt = areaText(tr, a);
         const linked = pillars.filter((p) => a.life_area_pillars?.some((x) => x.pillar_id === p.pillar_id));
         return (

@@ -18,6 +18,8 @@ alter table public.food_logs add column if not exists protein_g numeric(7,1);
 alter table public.food_logs add column if not exists carbs_g numeric(7,1);
 alter table public.food_logs add column if not exists fat_g numeric(7,1);
 alter table public.food_logs add column if not exists nutrition_note text;
+alter table public.workouts add column if not exists target_reps integer check (target_reps > 0);
+alter table public.workout_logs add column if not exists reps_completed integer check (reps_completed >= 0);
 
 alter table public.work_responsibilities drop constraint if exists work_responsibilities_status_check;
 alter table public.work_responsibilities add constraint work_responsibilities_status_check
