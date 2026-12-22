@@ -17,7 +17,7 @@ export default function Home() {
   const { t: tr } = useTranslation();
   const router = useRouter();
   const q = useDashboard();
-  const followUp = useQuery({ queryKey: ['module-followup-today'], queryFn: () => api<any>('/modules/follow-up/today') });
+  const followUp = useQuery({ queryKey: ['module-followup-today'], queryFn: () => api<any>('/modules/follow-up/today'), refetchOnMount: 'always' });
   const toggleTask = useToggleTask();
   const toggleHabit = useToggleHabit();
   const activeGoals = (q.data?.goals ?? []).filter((item) => item.status === 'active');
@@ -146,19 +146,19 @@ export default function Home() {
       <FadeIn delay={100}>
         {followUp.data ? <Card className="gap-3">
           <SectionHeader title={tr('home.lifeFollowUp')} />
-          <Press onPress={() => router.push('/module/water')}><Text size="sm" weight="600">{tr('home.waterFollowUp', { amount: followUp.data.water.consumed_ml, target: followUp.data.water.target_ml })}</Text></Press>
-          {followUp.data.projects.overdue_tasks.length ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projectTasks', { count: followUp.data.projects.overdue_tasks.length })}</Text></Press> : null}
-          {followUp.data.projects.active_count ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projects', { count: followUp.data.projects.active_count })}</Text></Press> : null}
-          {followUp.data.work.due.length ? <Press onPress={() => router.push('/module/work')}><Text size="sm" muted>{tr('modules.followUp.work', { count: followUp.data.work.due.length })}</Text></Press> : null}
-          {followUp.data.grocery.outstanding.length ? <Press onPress={() => router.push('/module/grocery')}><Text size="sm" muted>{tr('modules.followUp.grocery', { count: followUp.data.grocery.outstanding.length })}</Text></Press> : null}
-          {followUp.data.inventory.expiring_soon.length ? <Press onPress={() => router.push('/module/inventory')}><Text size="sm" muted>{tr('modules.followUp.inventory', { count: followUp.data.inventory.expiring_soon.length })}</Text></Press> : null}
-          {followUp.data.content.open.length ? <Press onPress={() => router.push('/module/social')}><Text size="sm" muted>{tr('modules.followUp.content', { count: followUp.data.content.open.length })}</Text></Press> : null}
-          {followUp.data.reading.open.length ? <Press onPress={() => router.push('/module/reading')}><Text size="sm" muted>{tr('modules.followUp.reading', { count: followUp.data.reading.open.length })}</Text></Press> : null}
-          {followUp.data.learning.recent_notes.length ? <Press onPress={() => router.push('/module/notes')}><Text size="sm" muted>{tr('modules.followUp.learning', { count: followUp.data.learning.recent_notes.length })}</Text></Press> : null}
-          {followUp.data.relationships.due.length ? <Press onPress={() => router.push('/module/relationships')}><Text size="sm" muted>{tr('modules.followUp.relationships', { count: followUp.data.relationships.due.length })}</Text></Press> : null}
-          {followUp.data.reminders.today.length ? <Press onPress={() => router.push('/module/reminders')}><Text size="sm" muted>{tr('modules.followUp.reminders', { count: followUp.data.reminders.today.length })}</Text></Press> : null}
-          <Press onPress={() => router.push('/module/workout-logs')}><Text size="sm" muted>{tr('modules.followUp.workout', { count: followUp.data.workouts.done_this_week, target: followUp.data.workouts.target_weekly })}</Text></Press>
-          <Press onPress={() => router.push('/module/food-logs')}><Text size="sm" muted>{tr('modules.followUp.food', { count: followUp.data.food_logs.count })}</Text></Press>
+          {followUp.data.water ? <Press onPress={() => router.push('/module/water')}><Text size="sm" weight="600">{tr('home.waterFollowUp', { amount: followUp.data.water.consumed_ml ?? 0, target: followUp.data.water.target_ml ?? 2000 })}</Text></Press> : null}
+          {(followUp.data.projects?.overdue_tasks?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projectTasks', { count: followUp.data.projects.overdue_tasks.length })}</Text></Press> : null}
+          {(followUp.data.projects?.active_count ?? 0) > 0 ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projects', { count: followUp.data.projects.active_count })}</Text></Press> : null}
+          {(followUp.data.work?.due?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/work')}><Text size="sm" muted>{tr('modules.followUp.work', { count: followUp.data.work.due.length })}</Text></Press> : null}
+          {(followUp.data.grocery?.outstanding?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/grocery')}><Text size="sm" muted>{tr('modules.followUp.grocery', { count: followUp.data.grocery.outstanding.length })}</Text></Press> : null}
+          {(followUp.data.inventory?.expiring_soon?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/inventory')}><Text size="sm" muted>{tr('modules.followUp.inventory', { count: followUp.data.inventory.expiring_soon.length })}</Text></Press> : null}
+          {(followUp.data.content?.open?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/social')}><Text size="sm" muted>{tr('modules.followUp.content', { count: followUp.data.content.open.length })}</Text></Press> : null}
+          {(followUp.data.reading?.open?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/reading')}><Text size="sm" muted>{tr('modules.followUp.reading', { count: followUp.data.reading.open.length })}</Text></Press> : null}
+          {(followUp.data.learning?.recent_notes?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/notes')}><Text size="sm" muted>{tr('modules.followUp.learning', { count: followUp.data.learning.recent_notes.length })}</Text></Press> : null}
+          {(followUp.data.relationships?.due?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/relationships')}><Text size="sm" muted>{tr('modules.followUp.relationships', { count: followUp.data.relationships.due.length })}</Text></Press> : null}
+          {(followUp.data.reminders?.today?.length ?? 0) > 0 ? <Press onPress={() => router.push('/module/reminders')}><Text size="sm" muted>{tr('modules.followUp.reminders', { count: followUp.data.reminders.today.length })}</Text></Press> : null}
+          {followUp.data.workouts ? <Press onPress={() => router.push('/module/workout-logs')}><Text size="sm" muted>{tr('modules.followUp.workout', { count: followUp.data.workouts.done_this_week ?? 0, target: followUp.data.workouts.target_weekly ?? 3 })}</Text></Press> : null}
+          {followUp.data.food_logs ? <Press onPress={() => router.push('/module/food-logs')}><Text size="sm" muted>{tr('modules.followUp.food', { count: followUp.data.food_logs.count ?? 0 })}</Text></Press> : null}
         </Card> : null}
       </FadeIn>
 
