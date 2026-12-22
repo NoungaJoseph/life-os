@@ -7,7 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { TimeField } from '../src/components/TimeField';
-import { Button, Chip, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
+import { Button, Chip, Dropdown, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { errorMessage } from '../src/lib/errors';
 import { useRefreshAll } from '../src/lib/hooks';
@@ -66,25 +66,20 @@ export default function NewHabit() {
       <Controller control={control} name="name" render={({ field, fieldState }) => (
         <Field label={t('newHabit.habit')} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} placeholder={t('newHabit.habitPlaceholder')} autoFocus />
       )} />
-      <Text size="sm" weight="600">{t('newHabit.often')}</Text>
-      <Row>{FREQ.map((v) => <Chip key={v} label={t(`newHabit.freq.${v}`)} selected={freq === v} onPress={() => setValue('frequency', v)} />)}</Row>
+      <Dropdown label={t('newHabit.often')} value={freq} placeholder={t('newHabit.often')} options={FREQ.map((value) => ({ value, label: t(`newHabit.freq.${value}`) }))} onChange={(value) => setValue('frequency', value)} />
       {freq === 'custom' && (
         <Row>{DAYS.map(([d, l]) => <Chip key={d} label={t(`newHabit.days.${l}`)} selected={days.includes(d)} onPress={() => setValue('days_of_week', days.includes(d) ? days.filter((x) => x !== d) : [...days, d])} />)}</Row>
       )}
       {(freq === 'weekly' || freq === 'monthly') && (
         <>
-          <Text size="sm" weight="600">{freq === 'weekly' ? t('newHabit.timesPerWeek') : t('newHabit.timesPerMonth')}</Text>
-          <Row>{[1, 2, 3, 4, 5, 6, 7].map((n) => <Chip key={n} label={String(n)} selected={target === n} onPress={() => setValue('target_per_period', n)} />)}</Row>
+          <Dropdown label={freq === 'weekly' ? t('newHabit.timesPerWeek') : t('newHabit.timesPerMonth')} value={String(target)} placeholder={t('newHabit.timesPerWeek')} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: String(n) }))} onChange={(value) => setValue('target_per_period', Number(value))} />
         </>
       )}
       <Controller control={control} name="preferred_time" render={({ field, fieldState }) => (
         <TimeField label={t('newHabit.preferredTime')} value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
       )} />
       {(areas.data ?? []).length > 0 && (
-        <>
-          <Text size="sm" weight="600">{t('newHabit.area')}</Text>
-          <Row>{(areas.data ?? []).map((a) => <Chip key={a.id} label={a.name} selected={areaId === a.id} onPress={() => setValue('life_area_id', areaId === a.id ? undefined : a.id)} />)}</Row>
-        </>
+        <Dropdown label={t('newHabit.area')} value={areaId} placeholder={t('newHabit.noArea')} options={[{ value: '', label: t('newHabit.noArea') }, ...(areas.data ?? []).map((area) => ({ value: area.id, label: area.name }))]} onChange={(value) => setValue('life_area_id', value || undefined)} />
       )}
       <Controller control={control} name="description" render={({ field }) => <Field label={t('newHabit.why')} multiline value={field.value ?? ''} onChangeText={field.onChange} />} />
       <ErrorText message={error} />

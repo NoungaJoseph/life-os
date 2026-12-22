@@ -25,7 +25,10 @@ const lab = (t: TFunction, v: unknown) => String(t(`modules.opt.${v}`, { default
 const join = (...p: (string | false | null | undefined | 0)[]) => p.filter(Boolean).join(' · ');
 
 const CATS = opt('food', 'transport', 'housing', 'bills', 'health', 'education', 'business', 'leisure', 'other');
+const GROCERY_CATS = opt('produce', 'protein', 'dairy', 'grains', 'pantry', 'household', 'personal_care', 'other');
+const INCOME_CATS = opt('salary', 'business_income', 'investment_income', 'gift', 'other');
 const MEALS = opt('breakfast', 'lunch', 'dinner', 'snack');
+const PROJECT_TASK_KINDS = opt('task', 'follow_up', 'customer', 'improvement', 'milestone');
 const f = (ns: string, id: string, key: string, type: FieldDef['type'], extra: Partial<FieldDef> = {}): FieldDef => ({ key, label: `modules.${ns}.f.${id}`, type, ...extra });
 const mod = (ns: string, key: string, icon: ModuleDef['icon'], path: string, group: string, titleKey: string, fields: FieldDef[], rest: Partial<ModuleDef> = {}): ModuleDef =>
   ({ key, ns, title: `modules.${ns}.title`, subtitle: `modules.${ns}.subtitle`, emptyBody: `modules.${ns}.empty`, icon, path, group: `modules.groups.${group}`, titleKey, fields, ...rest });
@@ -35,7 +38,7 @@ export const GROUPS = ['money', 'work', 'body', 'mind', 'life'].map((g) => `modu
 export const MODULES: ModuleDef[] = [
   mod('income', 'income', 'trending-up-outline', 'income', 'money', 'source', [
     f('income', 'amount', 'amount', 'money', { required: true }), f('income', 'source', 'source', 'text'),
-    f('income', 'category', 'category', 'text', { placeholder: 'modules.ph.categoryIncome' }), f('income', 'date', 'received_on', 'date', { today: true })],
+    f('income', 'category', 'category', 'select', { options: INCOME_CATS, default: 'salary' }), f('income', 'date', 'received_on', 'date', { today: true })],
     { meta: (r, t) => join(`${money(r.amount)} ${r.currency ?? ''}`.trim(), D(r.received_on), r.category) }),
   mod('expenses', 'expenses', 'trending-down-outline', 'expenses', 'money', 'description', [
     f('expenses', 'amount', 'amount', 'money', { required: true }), f('expenses', 'category', 'category', 'select', { required: true, options: CATS, default: 'food' }),
@@ -46,9 +49,9 @@ export const MODULES: ModuleDef[] = [
     f('budgets', 'month', 'month', 'date', { required: true, default: 'FIRST_OF_MONTH' }), f('budgets', 'amount', 'amount', 'money', { required: true })],
     { meta: (r, t) => t('modules.meta.budget', { amount: money(r.amount), month: String(r.month).slice(0, 7) }) }),
   mod('savingsGoals', 'savings-goals', 'shield-checkmark-outline', 'savings-goals', 'money', 'name', [
-    f('savingsGoals', 'name', 'name', 'text', { required: true }), f('savingsGoals', 'kind', 'kind', 'select', { options: opt('emergency', 'short_term', 'long_term', 'locked', 'other'), default: 'emergency' }),
-    f('savingsGoals', 'target', 'target_amount', 'money', { required: true }), f('savingsGoals', 'date', 'target_date', 'date')],
-    { meta: (r, t) => t('modules.meta.target', { amount: money(r.target_amount), kind: lab(t, r.kind) }) }),
+    f('savingsGoals', 'name', 'name', 'text', { required: true }), f('savingsGoals', 'kind', 'kind', 'select', { options: opt('emergency', 'health', 'short_term', 'long_term', 'locked', 'other'), default: 'emergency' }),
+    f('savingsGoals', 'target', 'target_amount', 'money', { required: true }), f('savingsGoals', 'monthly', 'monthly_contribution', 'money'), f('savingsGoals', 'date', 'target_date', 'date')],
+    { meta: (r, t) => r.monthly_contribution ? t('modules.meta.savingsGoal', { amount: money(r.target_amount), kind: lab(t, r.kind), monthly: money(r.monthly_contribution) }) : t('modules.meta.target', { amount: money(r.target_amount), kind: lab(t, r.kind) }) }),
   mod('externalSavings', 'external-savings', 'lock-closed-outline', 'external-savings', 'money', 'provider', [
     f('externalSavings', 'provider', 'provider', 'text', { required: true }), f('externalSavings', 'amount', 'amount', 'money'),
     f('externalSavings', 'locked', 'is_locked', 'toggle'), f('externalSavings', 'maturity', 'maturity_date', 'date')],
@@ -61,11 +64,12 @@ export const MODULES: ModuleDef[] = [
     { meta: (r, t) => join(lab(t, r.kind), lab(t, r.status), r.target_date && t('modules.meta.due', { date: D(r.target_date) })) }),
   mod('work', 'work', 'briefcase-outline', 'work-responsibilities', 'work', 'title', [
     f('work', 'title', 'title', 'text', { required: true }), f('work', 'frequency', 'frequency', 'select', { options: opt('daily', 'weekly', 'monthly', 'ad_hoc'), default: 'weekly' }),
+    f('work', 'nextDue', 'next_due_on', 'date'), f('work', 'reminderTime', 'reminder_time', 'time'), f('work', 'status', 'status', 'select', { options: opt('active', 'paused'), default: 'active' }),
     f('work', 'description', 'description', 'multiline')],
-    { meta: (r, t) => join(lab(t, r.frequency), lab(t, r.status)), doneValue: (r) => r.status === 'done', donePatch: (n) => ({ status: n ? 'done' : 'active' }) }),
+    { meta: (r, t) => join(lab(t, r.frequency), r.next_due_on && t('modules.meta.due', { date: D(r.next_due_on) }), r.last_completed_on && t('modules.meta.lastDone', { date: D(r.last_completed_on) })), doneValue: (r) => String(r.last_completed_on ?? '').slice(0, 10) === new Date().toISOString().slice(0, 10), donePatch: (n) => ({ status: n ? 'done' : 'active' }) }),
   mod('calendar', 'calendar', 'calendar-outline', 'calendar-events', 'work', 'title', [
     f('calendar', 'title', 'title', 'text', { required: true }), f('calendar', 'kind', 'kind', 'select', { options: opt('event', 'meeting', 'follow_up', 'reminder'), default: 'meeting' }),
-    f('calendar', 'starts', 'starts_at', 'text', { required: true, placeholder: 'modules.ph.isoTime' }), f('calendar', 'location', 'location', 'text')],
+    f('calendar', 'starts', 'starts_at', 'date', { required: true }), f('calendar', 'location', 'location', 'text')],
     { meta: (r, t) => join(String(r.starts_at).slice(0, 16).replace('T', ' '), lab(t, r.kind)) }),
   mod('social', 'social', 'megaphone-outline', 'social-content', 'work', 'title', [
     f('social', 'title', 'title', 'text', { required: true }), f('social', 'pillar', 'content_pillar', 'text'),
@@ -77,17 +81,18 @@ export const MODULES: ModuleDef[] = [
     { meta: (r, t) => join(r.handle, r.daily_limit_minutes && t('modules.meta.perMin', { n: r.daily_limit_minutes })) }),
 
   mod('grocery', 'grocery', 'cart-outline', 'grocery-items', 'body', 'name', [
-    f('grocery', 'name', 'name', 'text', { required: true }), f('grocery', 'quantity', 'quantity', 'text'),
+    f('grocery', 'name', 'name', 'text', { required: true }), f('grocery', 'quantity', 'quantity', 'text'), f('grocery', 'category', 'category', 'select', { options: GROCERY_CATS, default: 'other' }),
     f('grocery', 'price', 'estimated_price', 'money'), f('grocery', 'perishable', 'perishable', 'toggle')],
     { meta: (r, t) => join(r.quantity, r.estimated_price && `~${money(r.estimated_price)}`, r.perishable && t('modules.meta.perishable')), doneValue: (r) => !!r.purchased, donePatch: (n) => ({ purchased: n }), query: '&pageSize=200' }),
   mod('inventory', 'inventory', 'nutrition-outline', 'food-inventory', 'body', 'name', [
-    f('inventory', 'name', 'name', 'text', { required: true }), f('inventory', 'quantity', 'quantity', 'text'), f('inventory', 'expires', 'expires_on', 'date')],
+    f('inventory', 'name', 'name', 'text', { required: true }), f('inventory', 'quantity', 'quantity', 'text'), f('inventory', 'category', 'category', 'select', { options: GROCERY_CATS, default: 'other' }), f('inventory', 'expires', 'expires_on', 'date')],
     { meta: (r, t) => join(r.quantity, r.expires_on && t('modules.meta.expires', { date: D(r.expires_on) })) }),
   mod('meals', 'meals', 'restaurant-outline', 'meals', 'body', 'name', [
     f('meals', 'name', 'name', 'text', { required: true }), f('meals', 'type', 'meal_type', 'select', { options: MEALS, default: 'lunch' }), f('meals', 'ingredients', 'ingredients', 'multiline')],
     { meta: (r, t) => lab(t, r.meal_type) }),
   mod('foodLogs', 'food-logs', 'fast-food-outline', 'food-logs', 'body', 'description', [
     f('foodLogs', 'meal', 'meal_type', 'select', { required: true, options: MEALS, default: 'lunch' }), f('foodLogs', 'description', 'description', 'text', { required: true }),
+    f('foodLogs', 'calories', 'calories_kcal', 'number'), f('foodLogs', 'protein', 'protein_g', 'number'), f('foodLogs', 'carbs', 'carbs_g', 'number'), f('foodLogs', 'fat', 'fat_g', 'number'), f('foodLogs', 'nutritionNote', 'nutrition_note', 'text'),
     f('foodLogs', 'date', 'logged_on', 'date', { today: true })],
     { meta: (r, t) => join(lab(t, r.meal_type), D(r.logged_on)) }),
   mod('water', 'water', 'water-outline', 'water-logs', 'body', 'logged_on', [
@@ -95,11 +100,11 @@ export const MODULES: ModuleDef[] = [
     { meta: (r, t) => t('modules.meta.ml', { n: r.amount_ml }) }),
   mod('workouts', 'workouts', 'barbell-outline', 'workouts', 'body', 'name', [
     f('workouts', 'name', 'name', 'text', { required: true }),
-    f('workouts', 'kind', 'kind', 'select', { options: opt('home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), default: 'home' }),
+    f('workouts', 'kind', 'kind', 'select', { options: opt('gym', 'home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), default: 'gym' }),
     f('workouts', 'minutes', 'duration_min', 'number'), f('workouts', 'steps', 'instructions', 'multiline')],
     { readOnlyBuiltIn: true, meta: (r, t) => join(lab(t, r.kind), lab(t, r.level), r.duration_min ? t('modules.meta.minutes', { n: r.duration_min }) : t('modules.meta.unknownMinutes'), !r.user_id && t('modules.meta.builtIn')) }),
   mod('workoutLogs', 'workout-logs', 'fitness-outline', 'workout-logs', 'body', 'name', [
-    f('workoutLogs', 'name', 'name', 'text', { required: true }), f('workoutLogs', 'minutes', 'duration_min', 'number'),
+    f('workoutLogs', 'routine', 'workout_id', 'select', { options: [] }), f('workoutLogs', 'name', 'name', 'text', { required: true }), f('workoutLogs', 'minutes', 'duration_min', 'number'),
     f('workoutLogs', 'effort', 'intensity', 'select', { options: opt('easy', 'moderate', 'hard'), default: 'moderate' }),
     f('workoutLogs', 'rest', 'is_rest_day', 'toggle'), f('workoutLogs', 'date', 'logged_on', 'date', { today: true })],
     { meta: (r, t) => join(D(r.logged_on), r.duration_min && t('modules.meta.minutes', { n: r.duration_min }), r.is_rest_day && t('modules.meta.restDay')) }),

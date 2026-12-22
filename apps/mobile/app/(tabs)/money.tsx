@@ -14,6 +14,7 @@ const EVERYDAY = [
 
 const BUILDING = [
   { key: 'savings', icon: 'trending-up-outline', route: '/savings' },
+  { key: 'insurance', icon: 'shield-checkmark-outline', route: '/insurance' },
   { key: 'family', icon: 'people-outline', route: '/family-savings' },
   { key: 'groups', icon: 'git-network-outline', route: '/groups' },
   { key: 'vault', icon: 'lock-closed-outline', route: '/vault' },

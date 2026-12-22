@@ -10,10 +10,11 @@ import { useTheme } from '../../src/theme/useTheme';
 
 
 // Ordered to match Expo Router's seeded route order (index first, then alphabetical:
-// index, areas, goals, money, planner, profile) so useNavigationBuilder does not
+// index, analysis, areas, goals, money, planner, profile) so useNavigationBuilder does not
 // dispatch ROUTE_NAMES_CHANGED while the root Gate is redirecting on startup.
 const TAB_DEFS = [
   { name: 'index', title: 'tabs.today', icon: 'today' },
+  { name: 'analysis', title: 'tabs.analysis', icon: 'stats-chart' },
   { name: 'money', title: 'tabs.money', icon: 'wallet' },
   { name: 'planner', title: 'tabs.plan', icon: 'calendar' },
   { name: 'profile', title: 'tabs.profile', icon: 'person' },
@@ -63,9 +64,10 @@ export default function AppLayout() {
         },
       }}>
         {renderTabScreen(TAB_DEFS[0])}
+        {renderTabScreen(TAB_DEFS[1])}
         <Tabs.Screen name="areas" options={{ tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen name="goals" options={{ tabBarItemStyle: { display: 'none' } }} />
-        {TAB_DEFS.slice(1).map((d) => renderTabScreen(d))}
+        {TAB_DEFS.slice(2).map((d) => renderTabScreen(d))}
       </Tabs>
 
       <Pressable accessibilityRole="button" accessibilityLabel={tr('tabs.quickActions')} onPress={() => { tap(); setOpen(true); }}

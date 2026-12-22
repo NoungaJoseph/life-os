@@ -1,23 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import { BalanceBar, GoalRow, InsightCard } from '../../src/components/domain';
-import { FirstVisitTip } from '../../src/components/Tutorial';
-import {
-  Card, Check, EmptyState, ErrorState, FadeIn, IconBadge, Loading, Pill, Press, ProgressBar, Screen, SectionHeader, Text,
-} from '../../src/components/ui';
-import { prettyDate } from '../../src/lib/dates';
+import { View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Card, Check, EmptyState, ErrorState, FadeIn, Loading, Pill, Press, Screen, SectionHeader, Text } from '../../src/components/ui';
 import { errorMessage } from '../../src/lib/errors';
-import { useEveningCheckinState } from '../../src/lib/eveningCheckin';
-import { isInEveningWindow, localDateKey } from '../../src/lib/eveningCheckinLogic';
-import { isMorningWindow } from '../../src/lib/routineLogic';
-import { useRoutineState } from '../../src/lib/routineNotifications';
+import { api } from '../../src/lib/api';
 import { useDashboard, useToggleHabit, useToggleTask } from '../../src/lib/hooks';
-import { useLock } from '../../src/lib/lock';
 import { spacing } from '../../src/theme/tokens';
 import { useTheme } from '../../src/theme/useTheme';
 
@@ -25,217 +16,166 @@ export default function Home() {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const router = useRouter();
-  const { width } = useWindowDimensions();
-  const insightCarousel = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [activeInsight, setActiveInsight] = useState(0);
-  const insightWidth = Math.min(300, width - 56);
   const q = useDashboard();
+  const followUp = useQuery({ queryKey: ['module-followup-today'], queryFn: () => api<any>('/modules/follow-up/today') });
   const toggleTask = useToggleTask();
   const toggleHabit = useToggleHabit();
-  const evening = useEveningCheckinState();
-  const routine = useRoutineState();
-  const lock = useLock();
-
-  useEffect(() => {
-    const count = q.data?.insights.length ?? 0;
-    if (count < 2) return;
-    const timer = setInterval(() => {
-      setActiveInsight((current) => {
-        const next = (current + 1) % count;
-        insightCarousel.current?.scrollTo({ x: next * (insightWidth + 12), animated: true });
-        return next;
-      });
-    }, 6500);
-    return () => clearInterval(timer);
-  }, [q.data?.insights.length, insightWidth]);
 
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <Screen><ErrorState message={q.error ? errorMessage(q.error, tr) : tr('home.loadError')} onRetry={() => void q.refetch()} /></Screen>;
   const d = q.data;
-  const now = new Date();
-  const hour = now.getHours();
-  const todayKey = localDateKey(now);
-  const eveningDone = evening.doneDate === todayKey;
-  const eveningOpen = isInEveningWindow(now, evening.time);
-  const morningDone = routine.morningDoneDate === todayKey;
-  const morningOpen = isMorningWindow(now, routine.morningTime);
-  const hello = tr(hour < 12 ? 'home.morning' : hour < 18 ? 'home.afternoon' : 'home.evening');
-  const intentions = tr('home.intentions', { returnObjects: true }) as unknown as string[];
-  const intention = intentions[Math.floor(Date.now() / 86_400_000) % intentions.length];
-  const hasData = d.priorities.length + d.habits.length + d.goals.length > 0;
-  const setup = [
-    { key: 'profile', done: true }, { key: 'goal', done: d.goals.length > 0 }, { key: 'habit', done: d.habits.length > 0 },
-    { key: 'pin', done: lock.hasPin === true },
-  ] as const;
-  const setupDone = setup.filter((item) => item.done).length;
+  const goal = d.goals.find((item) => item.status !== 'completed' && item.status !== 'abandoned');
+  const progress = goal ? Math.max(0, Math.min(100, Math.round(goal.progress * 100))) : d.momentum ?? 0;
+  const focusTitle = goal?.title ?? tr('home.focusEmptyTitle');
+  const focusSubtitle = goal ? tr('home.goalTarget', { pct: progress }) : tr('home.focusEmptyBody');
+  const rows = [
+    { title: tr('home.priorities'), hint: tr('home.todoSummary', { count: d.summary.tasks_open }), icon: 'checkbox-outline' as const, href: '/planner' },
+    { title: tr('home.habits'), hint: tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due }), icon: 'repeat-outline' as const, href: '/planner' },
+    { title: tr('home.eventsRow'), hint: tr('home.eventsHint'), icon: 'calendar-outline' as const, href: '/planner' },
+    { title: tr('home.moneyRow'), hint: tr('home.moneyHint'), icon: 'wallet-outline' as const, href: '/money' },
+  ];
+  const actions = [
+    { title: tr('home.quickTask'), icon: 'add-circle-outline' as const, href: '/new-task' },
+    { title: tr('home.quickHabit'), icon: 'repeat-outline' as const, href: '/new-habit' },
+    { title: tr('home.quickGoal'), icon: 'flag-outline' as const, href: '/new-goal' },
+  ];
 
   return (
-    <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching} bottomPad={130}>
-      <FirstVisitTip screen="home" />
+    <Screen onRefresh={() => { void q.refetch(); void followUp.refetch(); }} refreshing={q.isRefetching || followUp.isRefetching} bottomPad={130}>
       <FadeIn>
-        <View className="gap-5">
-          <View className="gap-2 border-b border-line pb-5">
-            <View className="flex-row items-center gap-2">
-              <Ionicons name="sunny-outline" size={15} color={t.gold} />
-              <Text size="xs" color={t.gold} weight="700" style={{ letterSpacing: 1.5 }}>{prettyDate(d.date).toUpperCase()}</Text>
-            </View>
-            <Text size="lg" serif color={t.textSecondary}>{hello},</Text>
-            <Text size="xxl" serif weight="700" color={t.text} numberOfLines={1}>{d.display_name ?? tr('home.there')}</Text>
-            <Text size="sm" muted>{d.summary.tasks_open > 0 ? tr('home.toDo', { count: d.summary.tasks_open }) : tr('home.nothingPending')} / {tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due })}</Text>
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-2">
+            <View className="h-9 w-9 items-center justify-center rounded-xl bg-surface-alt"><Ionicons name="triangle" size={18} color={t.primary} /></View>
+            <Text size="lg" weight="700" style={{ letterSpacing: 0.7 }}>{tr('common.appName')}</Text>
+            <View className="flex-row items-center gap-1 rounded-full border border-line px-2 py-1"><Ionicons name="flash" size={12} color={t.gold} /><Text size="xs" weight="700">{d.momentum ?? '—'}</Text></View>
           </View>
-
-          <View className="flex-row items-center gap-4 rounded-2xl border border-line bg-surface-alt p-4">
-            <View className="h-[72px] w-[72px] items-center justify-center">
-              <Svg width={72} height={72} viewBox="0 0 72 72">
-                <Circle cx={36} cy={36} r={28} fill="none" stroke={t.border} strokeWidth={5} />
-                <Circle cx={36} cy={36} r={28} fill="none" stroke={t.gold} strokeWidth={5} strokeLinecap="round"
-                  strokeDasharray={175.93} strokeDashoffset={175.93 * (1 - (d.momentum ?? 0) / 100)} rotation={-90} originX={36} originY={36} />
-              </Svg>
-              <View className="absolute items-center justify-center"><Text size="sm" weight="700">{d.momentum ?? '\u2014'}{d.momentum !== null ? '%' : ''}</Text></View>
-            </View>
-            <View className="flex-1 gap-1">
-              <Text size="xs" color={t.gold} weight="700" style={{ letterSpacing: 1.4 }}>{tr('home.momentum')}</Text>
-              <Text size="sm" weight="600" numberOfLines={2}>{d.momentum === null ? tr('home.momentumHint') : intention}</Text>
-              <Text size="xs" muted>{tr('home.momentumSubline')}</Text>
-            </View>
-          </View>
+          <Press onPress={() => router.push('/goals')}>
+            <View className="flex-row items-center gap-1 rounded-full bg-surface px-3 py-2"><Ionicons name="add" size={18} color={t.text} /><Text size="sm" weight="700">{tr('home.goalsButton', { defaultValue: tr('home.allGoals') })}</Text></View>
+          </Press>
         </View>
       </FadeIn>
 
-      {setupDone < setup.length && <Card className="gap-3">
-        <View className="flex-row items-center justify-between"><Text weight="700">{tr('tutorial.checklist.title')}</Text><Pill label={tr('tutorial.checklist.body', { done: setupDone, total: setup.length })} tone="accent" /></View>
-        <ProgressBar value={setupDone / setup.length} tone="accent" />
-        {setup.map((item) => <View key={item.key} className="flex-row items-center gap-3"><Ionicons name={item.done ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={item.done ? t.success : t.border} /><Text size="sm" muted={!item.done}>{tr(`tutorial.checklist.${item.key}`)}</Text></View>)}
-      </Card>}
-
-      {!hasData && (
-        <Card><EmptyState icon="rocket-outline" title={tr('home.emptyTitle')} body={tr('home.emptyBody')} /></Card>
-      )}
-
-      {d.insights.length > 0 && (
-        <FadeIn delay={80}>
-          <SectionHeader title={tr('home.insights')} />
-          <ScrollView ref={insightCarousel} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} snapToInterval={insightWidth + 12} decelerationRate="fast"
-            onMomentumScrollEnd={(event) => setActiveInsight(Math.round(event.nativeEvent.contentOffset.x / (insightWidth + 12)))}
-            contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingRight: 8 }}>
-            {d.insights.map((i) => <InsightCard key={i.id} insight={i} width={insightWidth} />)}
-          </ScrollView>
-          {d.insights.length > 1 ? <View className="mt-2 flex-row justify-center gap-2">
-            {d.insights.map((insight, index) => <Press key={insight.id} label={`${tr('home.insightSlide')} ${index + 1}`} onPress={() => { setActiveInsight(index); insightCarousel.current?.scrollTo({ x: index * (insightWidth + 12), animated: true }); }}>
-              <View style={{ height: 7, width: index === activeInsight ? 20 : 7, borderRadius: 4, backgroundColor: index === activeInsight ? t.gold : t.border }} />
-            </Press>)}
-          </View> : null}
-        </FadeIn>
-      )}
-
-      <FadeIn delay={95}>
-        <Card onPress={() => router.push('/morning-plan')} className="flex-row items-center gap-3">
-          <IconBadge icon={morningDone ? 'checkmark-circle' : 'sunny'} tone={morningDone ? 'success' : morningOpen ? 'accent' : 'info'} size={40} />
-          <View className="flex-1">
-            <Text weight="600">{tr('home.morningPlanTitle')}</Text>
-            <Text size="xs" muted>{tr(morningDone ? 'home.morningPlanDone' : 'home.morningPlanBody')}</Text>
-          </View>
-          {morningDone ? (
-            <Pill label={tr('home.rundownDonePill')} tone="success" />
-          ) : morningOpen ? (
-            <Pill label={tr('home.rundownNowPill')} tone="accent" />
-          ) : (
-            <Ionicons name="chevron-forward" size={18} color={t.textSecondary} />
-          )}
-        </Card>
-      </FadeIn>
-
-      <FadeIn delay={100}>
-        <Card onPress={() => router.push('/evening-checkin')} className="flex-row items-center gap-3">
-          <IconBadge icon={eveningDone ? 'checkmark-circle' : 'moon'} tone={eveningDone ? 'success' : eveningOpen ? 'accent' : 'info'} size={40} />
-          <View className="flex-1">
-            <Text weight="600">{tr('home.rundownTitle')}</Text>
-            <Text size="xs" muted>
-              {eveningDone
-                ? tr('home.rundownDone')
-                : eveningOpen
-                  ? tr('home.rundownOpen')
-                  : tr('home.rundownSoon', { time: evening.time })}
-            </Text>
-          </View>
-          {eveningDone ? (
-            <Pill label={tr('home.rundownDonePill')} tone="success" />
-          ) : eveningOpen ? (
-            <Pill label={tr('home.rundownNowPill')} tone="accent" />
-          ) : (
-            <Ionicons name="chevron-forward" size={18} color={t.textSecondary} />
-          )}
-        </Card>
-      </FadeIn>
-
-      <FadeIn delay={120}>
-        <Press onPress={() => router.push('/coach')}>
-          <LinearGradient colors={['#0F766E', '#14B8A6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={{ borderRadius: 20, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Ionicons name="sparkles" size={26} color="#FFFFFF" />
-            <View className="flex-1">
-              <Text weight="600" color="#FFFFFF">{tr('home.coachTitle')}</Text>
-              <Text size="xs" color="#E6FFFB">{d.ai_enabled ? tr('home.coachOn') : tr('home.coachOff')}</Text>
+      <FadeIn delay={45}>
+        <Press onPress={() => router.push(goal ? ({ pathname: '/goal/[id]', params: { id: goal.id } } as never) : '/goals')}>
+          <LinearGradient colors={['#3047B5', '#263B9C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={{ borderRadius: 16, padding: spacing.lg, minHeight: 226, justifyContent: 'space-between', overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', right: -38, top: -34, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(8,20,74,0.22)' }} />
+            <View className="flex-row items-center justify-between">
+              <Text size="sm" color="#FFFFFF" weight="600">{goal ? tr('home.featuredGoal') : tr('home.focusToday')}</Text>
+              <View className="rounded-full border border-white/30 px-3 py-1"><Text size="xs" color="#FFFFFF">{tr('home.viewGoal')}</Text></View>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+            <View className="gap-3">
+              <Text size="xl" color="#FFFFFF" weight="700" numberOfLines={2}>{focusTitle}</Text>
+              <View className="flex-row items-end justify-between">
+                <View className="flex-row items-end gap-4">
+                  <View><Text size="xxl" color="#FFFFFF" weight="700">{progress}%</Text><Text size="xs" color="#DCE3FF">{tr('home.completeLabel')}</Text></View>
+                  <View className="pb-1"><Text size="lg" color="#FFFFFF" weight="600">{d.summary.tasks_open}</Text><Text size="xs" color="#DCE3FF">{tr('home.tasksOpen')}</Text></View>
+                </View>
+                <Text size="xs" color="#E6EAFF">{focusSubtitle}</Text>
+              </View>
+              <View style={{ height: 6, backgroundColor: 'rgba(255,255,255,0.28)', borderRadius: 4, overflow: 'hidden' }}><View style={{ width: `${progress}%`, height: 6, backgroundColor: '#FFFFFF', borderRadius: 4 }} /></View>
+              <View className="flex-row justify-between"><Text size="xs" color="#DCE3FF">{tr('home.todayAtAGlance', { count: d.summary.habits_done, total: d.summary.habits_due })}</Text><Text size="xs" color="#FFFFFF" weight="600">{progress}%</Text></View>
+            </View>
           </LinearGradient>
         </Press>
       </FadeIn>
 
-      <SectionHeader title={tr('home.priorities')} action={tr('home.planner')} onAction={() => router.push('/planner')} />
-      <Card>
-        {d.priorities.length === 0 ? (
-          <EmptyState icon="checkmark-done-outline" title={tr('home.allClearTitle')} body={tr('home.allClearBody')} />
-        ) : d.priorities.map((task) => (
-          <View key={task.id} className="flex-row items-center gap-[16px] py-[4px]">
-            <Check checked={false} label={tr('home.complete', { title: task.title })} onPress={() => toggleTask.mutate({ id: task.id, completed: true })} />
-            <View className="flex-1">
-              <Text numberOfLines={2}>{task.title}</Text>
-              {task.overdue ? <Text size="xs" color={t.error}>{tr('home.overdue', { date: task.due_date })}</Text> : null}
+      <FadeIn delay={80}>
+        <View className="flex-row gap-[10px]">
+          {actions.map((action) => <Press key={action.title} onPress={() => router.push(action.href as never)} style={{ flex: 1 }}>
+            <View className="min-h-[52px] flex-row items-center justify-center gap-[7px] border px-2" style={{ backgroundColor: '#1B1B1B', borderColor: '#303030', borderRadius: 9 }}>
+              <Ionicons name={action.icon} size={16} color="#D8D8D8" /><Text size="sm" weight="500" color="#F2F2F2" numberOfLines={1}>{action.title}</Text>
             </View>
-            {task.priority === 'high' ? <Pill label={tr('domain.priority.high')} tone="error" /> : null}
+          </Press>)}
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={90}>
+        <View className="flex-row gap-[10px]">
+          <Press onPress={() => router.push('/morning-plan')} style={{ flex: 1 }}>
+            <View className="min-h-[52px] flex-row items-center justify-center gap-2 border px-2" style={{ backgroundColor: '#1B1B1B', borderColor: '#303030', borderRadius: 9 }}>
+              <Ionicons name="sunny-outline" size={17} color="#D8D8D8" /><Text size="sm" weight="500" color="#F2F2F2" numberOfLines={1}>{tr('tabs.morningPlan')}</Text>
+            </View>
+          </Press>
+          <Press onPress={() => router.push('/evening-checkin')} style={{ flex: 1 }}>
+            <View className="min-h-[52px] flex-row items-center justify-center gap-2 border px-2" style={{ backgroundColor: '#1B1B1B', borderColor: '#303030', borderRadius: 9 }}>
+              <Ionicons name="moon-outline" size={17} color="#D8D8D8" /><Text size="sm" weight="500" color="#F2F2F2" numberOfLines={1}>{tr('tabs.dailyCheckin')}</Text>
+            </View>
+          </Press>
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={95}>
+        <SectionHeader title={tr('home.priorities')} action={tr('home.allTasks')} onAction={() => router.push('/planner')} />
+        <View className="overflow-hidden rounded-2xl border border-line bg-surface-alt px-4" style={{ marginHorizontal: -spacing.sm }}>
+          {d.priorities.length === 0 ? <View className="py-4"><Text size="sm" muted>{tr('home.allClearBody')}</Text></View> : d.priorities.slice(0, 4).map((task, index) => (
+            <View key={task.id} className={`min-h-[58px] flex-row items-center gap-3 py-2 ${index ? 'border-t border-line' : ''}`}>
+              <Check checked={task.completed_at !== null} label={tr('home.complete', { title: task.title })} onPress={() => toggleTask.mutate({ id: task.id, completed: task.completed_at === null })} />
+              <Press onPress={() => router.push('/planner')} style={{ flex: 1 }}>
+                <Text weight="500" numberOfLines={1}>{task.title}</Text>
+                {task.due_date ? <Text size="xs" muted>{task.due_date}</Text> : null}
+              </Press>
+              {task.priority === 'high' ? <Pill label={tr('home.high')} tone="error" /> : null}
+            </View>
+          ))}
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={115}>
+        <SectionHeader title={tr('home.habits')} action={tr('planner.habits')} onAction={() => router.push('/planner')} />
+        <View className="overflow-hidden rounded-2xl border border-line bg-surface-alt px-4" style={{ marginHorizontal: -spacing.sm }}>
+          {d.habits.length === 0 ? <View className="py-4"><Text size="sm" muted>{tr('home.noHabitsBody')}</Text></View> : d.habits.map((habit, index) => (
+            <View key={habit.id} className={`min-h-[58px] flex-row items-center gap-3 py-2 ${index ? 'border-t border-line' : ''}`}>
+              <Check checked={habit.stats.completed_today} label={tr('home.habitLabel', { name: habit.name })} onPress={() => toggleHabit.mutate({ id: habit.id, date: d.date, done: !habit.stats.completed_today })} />
+              <Press onPress={() => router.push('/planner')} style={{ flex: 1 }}><Text weight="500" numberOfLines={1}>{habit.name}</Text><Text size="xs" muted>{tr('home.overDays', { pct: Math.round(habit.stats.rate30 * 100) })}</Text></Press>
+              {habit.stats.streak >= 3 ? <Ionicons name="flame" size={19} color={t.gold} /> : null}
+            </View>
+          ))}
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={100}>
+        {followUp.data ? <Card className="gap-3">
+          <SectionHeader title={tr('home.lifeFollowUp')} />
+          <Press onPress={() => router.push('/module/water')}><Text size="sm" weight="600">{tr('home.waterFollowUp', { amount: followUp.data.water.consumed_ml, target: followUp.data.water.target_ml })}</Text></Press>
+          {followUp.data.projects.overdue_tasks.length ? <Press onPress={() => router.push('/module/projects')}><Text size="sm" muted>{tr('modules.followUp.projectTasks', { count: followUp.data.projects.overdue_tasks.length })}</Text></Press> : null}
+          {followUp.data.work.due.length ? <Press onPress={() => router.push('/module/work')}><Text size="sm" muted>{tr('modules.followUp.work', { count: followUp.data.work.due.length })}</Text></Press> : null}
+          {followUp.data.grocery.outstanding.length ? <Press onPress={() => router.push('/module/grocery')}><Text size="sm" muted>{tr('modules.followUp.grocery', { count: followUp.data.grocery.outstanding.length })}</Text></Press> : null}
+          {followUp.data.inventory.expiring_soon.length ? <Press onPress={() => router.push('/module/inventory')}><Text size="sm" muted>{tr('modules.followUp.inventory', { count: followUp.data.inventory.expiring_soon.length })}</Text></Press> : null}
+          <Press onPress={() => router.push('/module/workout-logs')}><Text size="sm" muted>{tr('modules.followUp.workout', { count: followUp.data.workouts.done_this_week, target: followUp.data.workouts.target_weekly })}</Text></Press>
+          <Press onPress={() => router.push('/module/food-logs')}><Text size="sm" muted>{tr('modules.followUp.food', { count: followUp.data.food_logs.count })}</Text></Press>
+        </Card> : null}
+      </FadeIn>
+
+      <FadeIn delay={110}>
+        <Press onPress={() => router.push('/analysis')}>
+          <View className="min-h-[54px] flex-row items-center justify-center gap-2 rounded-full border border-primary bg-primary/20 px-4">
+            <Ionicons name="stats-chart-outline" size={18} color={t.primary} /><Text size="sm" weight="600">{tr('tabs.analysis')}</Text><Ionicons name="arrow-forward" size={16} color={t.primary} />
           </View>
-        ))}
-      </Card>
+        </Press>
+      </FadeIn>
 
-      <SectionHeader title={tr('home.habits')} />
-      <Card>
-        {d.habits.length === 0 ? (
-          <EmptyState icon="repeat" title={tr('home.noHabitsTitle')} body={tr('home.noHabitsBody')} />
-        ) : d.habits.map((h) => {
-          const risky = h.stats.lapse_risk !== null && h.stats.lapse_risk >= 0.5 && !h.stats.completed_today;
-          return (
-            <View key={h.id} className="flex-row items-center gap-[16px] py-[4px]">
-              <Check checked={h.stats.completed_today} label={tr('home.habitLabel', { name: h.name })}
-                onPress={() => toggleHabit.mutate({ id: h.id, date: d.date, done: !h.stats.completed_today })} />
-              <View className="flex-1">
-                <Text weight="500">{h.name}</Text>
-                <Text size="xs" muted>
-                  {h.stats.streak > 0 ? `${tr(`domain.streak_${h.stats.streak_unit}`, { count: h.stats.streak })} · ` : ''}{tr('home.overDays', { pct: Math.round(h.stats.rate30 * 100) })}
-                </Text>
-              </View>
-              {risky ? <Pill label={tr('home.atRisk')} tone="warning" /> : h.stats.streak >= 3 ? <Ionicons name="flame" size={20} color={t.accent} /> : null}
+      <FadeIn delay={130}>
+        <View className="overflow-hidden rounded-2xl border border-line bg-surface-alt px-4">
+          {rows.map((row, index) => <Press key={row.title} onPress={() => router.push(row.href as never)}>
+            <View className={`min-h-[54px] flex-row items-center gap-3 py-2 ${index ? 'border-t border-line' : ''}`}>
+              <Ionicons name={row.icon} size={19} color={t.textSecondary} />
+              <Text size="sm" weight="500" style={{ flex: 1 }}>{row.title}</Text>
+              <Text size="xs" muted>{row.hint}</Text><Ionicons name="chevron-forward" size={17} color={t.textSecondary} />
             </View>
-          );
-        })}
-      </Card>
+          </Press>)}
+        </View>
+      </FadeIn>
 
-      {d.goals.length > 0 && (
-        <>
-          <SectionHeader title={tr('home.goalProgress')} action={tr('home.allGoals')} onAction={() => router.push('/goals')} />
-          {d.goals.slice(0, 4).map((g) => <GoalRow key={g.id} goal={g} />)}
-        </>
-      )}
-
-      {d.balance.total_events > 0 && (
-        <>
-          <SectionHeader title={tr('home.balance')} />
-          <Card className="gap-[16px]">
-            {d.balance.pillars.map((p) => <BalanceBar key={p.pillar_id} pillar={p} />)}
-            <Text size="xs" muted>{tr('home.balanceNote')}</Text>
-          </Card>
-        </>
-      )}
+      <FadeIn delay={170}>
+        <LinearGradient colors={['#1F2220', '#292A26']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ borderRadius: 20, padding: spacing.lg, gap: spacing.sm }}>
+          <View className="flex-row items-center gap-2"><Ionicons name="sparkles-outline" size={18} color={t.gold} /><Text size="xs" color="#E5D5B2" weight="700">{tr('home.progressNote')}</Text></View>
+          <Text size="lg" color="#FFFFFF" weight="600">{tr('home.progressHeadline', { pct: d.momentum ?? 0 })}</Text>
+          <Text size="sm" color="#C6C8C3">{tr('home.progressCaption', { done: d.summary.habits_done, due: d.summary.habits_due, tasks: d.summary.tasks_open })}</Text>
+          {d.goals.length === 0 && d.habits.length === 0 && d.priorities.length === 0 ? <EmptyState icon="leaf-outline" title={tr('home.emptyTitle')} body={tr('home.emptyBody')} /> : null}
+        </LinearGradient>
+      </FadeIn>
     </Screen>
   );
 }

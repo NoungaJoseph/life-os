@@ -2,7 +2,8 @@ export interface RawSavingsGoalRow {
   id: string;
   user_id: string;
   name: string;
-  target_amount: number | string;
+  kind?: 'goal' | 'insurance' | null;
+  target_amount: number | string | null;
   contribution_amount?: number | string | null;
   frequency?: 'daily' | 'weekly' | 'monthly' | null;
   target_date?: string | null;
@@ -16,6 +17,7 @@ export interface SavingsGoalView {
   id: string;
   user_id: string;
   name: string;
+  kind: 'goal' | 'insurance';
   target_amount: number;
   contribution_amount: number;
   frequency: 'daily' | 'weekly' | 'monthly';
@@ -32,14 +34,14 @@ export interface SavingsGoalView {
 }
 
 export function buildSavingsGoalView(row: RawSavingsGoalRow, balance: number, now = new Date()): SavingsGoalView {
-  const targetAmount = Math.max(1, Number(row.target_amount) || 1);
+  const targetAmount = Math.max(0, Number(row.target_amount) || 0);
   const contributionAmount = Math.max(1, Number(row.contribution_amount) || Math.max(1, Math.round(targetAmount / 10)));
   const frequency = row.frequency ?? 'weekly';
   const safeBalance = Math.max(0, Number(balance) || 0);
-  const remaining = Math.max(0, targetAmount - safeBalance);
-  const progressPct = Math.min(100, Math.round((safeBalance / targetAmount) * 100));
-  const isUnlocked = Boolean(row.unlocked_at) || safeBalance >= targetAmount;
-  const installmentsRemaining = Math.ceil(remaining / contributionAmount);
+  const remaining = targetAmount > 0 ? Math.max(0, targetAmount - safeBalance) : 0;
+  const progressPct = targetAmount > 0 ? Math.min(100, Math.round((safeBalance / targetAmount) * 100)) : 0;
+  const isUnlocked = row.kind === 'insurance' || Boolean(row.unlocked_at) || (targetAmount > 0 && safeBalance >= targetAmount);
+  const installmentsRemaining = targetAmount > 0 ? Math.ceil(remaining / contributionAmount) : 0;
   const days = frequency === 'daily' ? installmentsRemaining : frequency === 'weekly' ? installmentsRemaining * 7 : installmentsRemaining * 30;
   const projectedCompletion = new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -47,6 +49,7 @@ export function buildSavingsGoalView(row: RawSavingsGoalRow, balance: number, no
     id: row.id,
     user_id: row.user_id,
     name: row.name,
+    kind: row.kind ?? 'goal',
     target_amount: targetAmount,
     contribution_amount: contributionAmount,
     frequency,
@@ -57,25 +60,25 @@ export function buildSavingsGoalView(row: RawSavingsGoalRow, balance: number, no
     balance: safeBalance,
     remaining,
     progress_pct: progressPct,
-    is_unlocked: isUnlocked,
+    is_unlocked: row.kind === 'insurance' ? true : isUnlocked,
     installments_remaining: installmentsRemaining,
     projected_completion: projectedCompletion,
   };
 }
 
 export function validateGoalWithdrawal(
-  goal: { target_amount: number; balance: number; unlocked_at?: string | null },
+  goal: { target_amount: number | null; kind?: 'goal' | 'insurance'; balance: number; unlocked_at?: string | null },
   amount: number,
 ): { ok: true } | { ok: false; code: 'LOCKED' | 'INSUFFICIENT' | 'INVALID'; message: string } {
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     return { ok: false, code: 'INVALID', message: 'Enter a valid whole amount above zero.' };
   }
-  const unlocked = Boolean(goal.unlocked_at) || goal.balance >= goal.target_amount;
+  const unlocked = goal.kind === 'insurance' || Boolean(goal.unlocked_at) || (goal.target_amount !== null && goal.balance >= goal.target_amount);
   if (!unlocked) {
     return {
       ok: false,
       code: 'LOCKED',
-      message: `Goal is locked until you reach your target of ${goal.target_amount} FCFA.`,
+      message: `Goal is locked until you reach your target of ${goal.target_amount ?? 0} FCFA.`,
     };
   }
   if (amount > goal.balance) {

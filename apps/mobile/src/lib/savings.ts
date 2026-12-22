@@ -1,6 +1,7 @@
 export type SavingsGoal = {
   id: string;
   name: string;
+  kind: 'goal' | 'insurance';
   target_amount: number;
   contribution_amount: number;
   frequency: 'daily' | 'weekly' | 'monthly';

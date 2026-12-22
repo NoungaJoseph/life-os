@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middleware/validate';
-import { aiEnabled, breakDownGoal, coach, reflect } from '../services/ai';
+import { aiEnabled, breakDownGoal, coach, estimateMealNutrition, reflect } from '../services/ai';
 import { loadSnapshot } from '../services/snapshot';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError, notFound } from '../utils/errors';
@@ -85,4 +85,12 @@ smartRouter.post('/ai/reflect', validate(reflectSchema), asyncHandler(async (req
   if (error) throw new AppError(500, 'DB_ERROR', error.message);
   if (!data) throw notFound('Journal entry not found');
   ok(res, { reply: await reflect(data, requestLang(req)) });
+}));
+
+smartRouter.post('/ai/nutrition-estimate', asyncHandler(async (req, res) => {
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+  if (!description || description.length > 1200) throw new AppError(400, 'VALIDATION_ERROR', 'Describe the meal in 1 to 1200 characters.');
+  const { data, error } = await req.db!.from('module_settings').select('settings').eq('user_id', req.userId!).eq('module_key', 'nutrition').maybeSingle();
+  if (error) throw new AppError(500, 'DB_ERROR', error.message);
+  ok(res, await estimateMealNutrition(description, (data?.settings as Record<string, unknown>) ?? {}, requestLang(req)));
 }));

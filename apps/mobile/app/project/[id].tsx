@@ -3,7 +3,8 @@ import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { Button, Card, Check, Chip, EmptyState, ErrorState, ErrorText, Field, Header, Loading, Pill, ProgressBar, Row, Screen, SectionHeader, StatTile, Text, success } from '../../src/components/ui';
+import { Button, Card, Check, Dropdown, EmptyState, ErrorState, ErrorText, Field, Header, Loading, Pill, ProgressBar, Row, Screen, SectionHeader, StatTile, Text, success } from '../../src/components/ui';
+import { DateField } from '../../src/components/DateField';
 import { formatNumber } from '../../src/i18n';
 import { api } from '../../src/lib/api';
 import { spacing } from '../../src/theme/tokens';
@@ -23,14 +24,15 @@ export default function ProjectScreen() {
   const tasks = useQuery({ queryKey: ['project-tasks', id], queryFn: () => api<any[]>(`/project-tasks?project_id=${id}&pageSize=200`) });
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState('task');
+  const [dueDate, setDueDate] = useState('');
   const [metric, setMetric] = useState('');
   const [value, setValue] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['project', id] }); void qc.invalidateQueries({ queryKey: ['project-tasks', id] }); };
 
   const addTask = useMutation({
-    mutationFn: () => { if (!title.trim()) throw new Error(t('project.writeTask')); return api('/project-tasks', { method: 'POST', body: { project_id: id, title: title.trim(), kind } }); },
-    onSuccess: () => { success(); setTitle(''); setErr(null); refresh(); }, onError: (e) => setErr((e as Error).message),
+    mutationFn: () => { if (!title.trim()) throw new Error(t('project.writeTask')); return api('/project-tasks', { method: 'POST', body: { project_id: id, title: title.trim(), kind, ...(dueDate ? { due_date: dueDate } : {}) } }); },
+    onSuccess: () => { success(); setTitle(''); setDueDate(''); setErr(null); refresh(); }, onError: (e) => setErr((e as Error).message),
   });
   const toggle = useMutation({ mutationFn: (t: any) => api(`/project-tasks/${t.id}`, { method: 'PATCH', body: { status: t.status === 'done' ? 'todo' : 'done' } }), onSettled: refresh });
   const addMetric = useMutation({
@@ -68,7 +70,8 @@ export default function ProjectScreen() {
         ))}
       <Card className="gap-[16px]">
         <Field label={t('project.newTask')} value={title} onChangeText={setTitle} placeholder={t('project.newTaskPlaceholder')} />
-        <Row>{['task', 'follow_up', 'customer', 'improvement'].map((k) => <Chip key={k} label={k.replace('_', ' ')} selected={kind === k} onPress={() => setKind(k)} />)}</Row>
+        <Dropdown label={t('project.taskType')} value={kind} placeholder={t('project.taskType')} options={['task', 'follow_up', 'customer', 'improvement', 'milestone'].map((value) => ({ value, label: t(`modules.opt.${value}`, { defaultValue: value.replace('_', ' ') }) }))} onChange={setKind} />
+        <DateField label={t('project.taskDueDate')} value={dueDate} onChange={setDueDate} />
         <Button title={t('project.addTask')} loading={addTask.isPending} onPress={() => addTask.mutate()} />
       </Card>
 

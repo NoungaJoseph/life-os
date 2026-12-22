@@ -16,8 +16,57 @@ export const modulesRouter = Router();
 resources.forEach((r) => mountResource(modulesRouter, r));
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
+const trackingModule = z.enum(['water','nutrition','projects','work','workouts','grocery','inventory','reading','relationships']);
 const monthEnd = (first: string) => { const d = new Date(`${first}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => { if (r.error) throw dbFail(r.error); return (r.data ?? []) as T; };
+
+modulesRouter.get('/module-settings/:key', validate(z.object({ key: trackingModule }), 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await req.db!.from('module_settings').select('settings,updated_at').eq('user_id', req.userId!).eq('module_key', req.params.key).maybeSingle();
+  if (error) throw dbFail(error);
+  ok(res, data ?? { settings: {}, updated_at: null });
+}));
+modulesRouter.put('/module-settings/:key', validate(z.object({ key: trackingModule }), 'params'), validate(z.object({ settings: z.record(z.string(), z.unknown()) }).strict()), asyncHandler(async (req, res) => {
+  const { data, error } = await req.db!.from('module_settings').upsert({ user_id: req.userId!, module_key: req.params.key, settings: req.body.settings, updated_at: new Date().toISOString() }, { onConflict: 'user_id,module_key' }).select('settings,updated_at').single();
+  if (error) throw dbFail(error);
+  ok(res, data);
+}));
+
+modulesRouter.get('/modules/follow-up/today', asyncHandler(async (req, res) => {
+  const uid = req.userId!, db = req.db!;
+  const profile = must<any>(await db.from('profiles').select('timezone').eq('id', uid).maybeSingle());
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: profile?.timezone ?? 'UTC' }).format(new Date());
+  const soon = new Date(`${today}T12:00:00Z`); soon.setUTCDate(soon.getUTCDate() + 3);
+  const endSoon = soon.toISOString().slice(0, 10);
+  const [settings, water, food, workouts, workoutsWeek, projectTasks, projects, responsibilities, groceries, inventory] = await Promise.all([
+    db.from('module_settings').select('module_key,settings').eq('user_id', uid),
+    db.from('water_logs').select('amount_ml').eq('user_id', uid).eq('logged_on', today),
+    db.from('food_logs').select('id,calories_kcal,protein_g,carbs_g,fat_g').eq('user_id', uid).eq('logged_on', today),
+    db.from('workout_logs').select('id').eq('user_id', uid).eq('logged_on', today).eq('is_rest_day', false),
+    db.from('workout_logs').select('id').eq('user_id', uid).gte('logged_on', weekStart(today)).lte('logged_on', today).eq('is_rest_day', false),
+    db.from('project_tasks').select('id,title,due_date,project_id').eq('user_id', uid).neq('status', 'done').lte('due_date', today),
+    db.from('projects').select('id,name,target_date,status').eq('user_id', uid).in('status', ['idea','active']),
+    db.from('work_responsibilities').select('id,title,frequency,next_due_on,status').eq('user_id', uid).eq('status', 'active'),
+    db.from('grocery_items').select('id,name,quantity,list_id').eq('user_id', uid).eq('purchased', false),
+    db.from('food_inventory').select('id,name,quantity,expires_on').eq('user_id', uid).not('expires_on', 'is', null).lte('expires_on', endSoon),
+  ]);
+  const all = [settings, water, food, workouts, workoutsWeek, projectTasks, projects, responsibilities, groceries, inventory];
+  for (const result of all) if (result.error) throw dbFail(result.error);
+  const settingMap = new Map((settings.data ?? []).map((row: any) => [row.module_key, row.settings ?? {}]));
+  const sumWater = (water.data ?? []).reduce((sum: number, row: any) => sum + Number(row.amount_ml || 0), 0);
+  const nutrition = (food.data ?? []).reduce((sum: any, row: any) => ({ calories_kcal: sum.calories_kcal + Number(row.calories_kcal || 0), protein_g: sum.protein_g + Number(row.protein_g || 0), carbs_g: sum.carbs_g + Number(row.carbs_g || 0), fat_g: sum.fat_g + Number(row.fat_g || 0) }), { calories_kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
+  const dueResponsibilities = (responsibilities.data ?? []).filter((row: any) => !row.next_due_on || row.next_due_on <= today);
+  const activeProjects = (projects.data ?? []).filter((row: any) => row.target_date && row.target_date <= today && row.status === 'active');
+  ok(res, {
+    date: today,
+    water: { consumed_ml: sumWater, target_ml: Number((settingMap.get('water') as any)?.target_ml ?? 2000) },
+    food_logs: { count: (food.data ?? []).length, nutrition, targets: settingMap.get('nutrition') ?? {} },
+    workouts: { done: (workouts.data ?? []).length, done_this_week: (workoutsWeek.data ?? []).length, target_weekly: Number((settingMap.get('workouts') as any)?.target_weekly ?? 3) },
+    projects: { overdue_tasks: projectTasks.data ?? [], due_projects: activeProjects },
+    work: { due: dueResponsibilities },
+    grocery: { outstanding: groceries.data ?? [] },
+    inventory: { expiring_soon: inventory.data ?? [] },
+  });
+}));
 
 /** Counts of the user's real activity in a date window; used to pre-fill reviews. Numbers only, no text content. */
 async function activityStats(db: any, uid: string, from: string, to: string) {

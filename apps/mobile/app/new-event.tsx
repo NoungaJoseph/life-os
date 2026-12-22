@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { z } from 'zod';
 import { DateField } from '../src/components/DateField';
 import { TimeField } from '../src/components/TimeField';
-import { Button, Card, Chip, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
+import { Button, Card, Chip, Dropdown, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { addDays } from '../src/lib/dates';
 import { errorMessage } from '../src/lib/errors';
@@ -107,17 +107,7 @@ export default function NewEvent() {
         )}
       />
 
-      <Text size="sm" weight="600">{t('newEvent.kind')}</Text>
-      <Row>
-        {KINDS.map((k) => (
-          <Chip
-            key={k}
-            label={t(`newEvent.kinds.${k}`)}
-            selected={selectedKind === k}
-            onPress={() => setValue('kind', k)}
-          />
-        ))}
-      </Row>
+      <Dropdown label={t('newEvent.kind')} value={selectedKind} placeholder={t('newEvent.kind')} options={KINDS.map((k) => ({ value: k, label: t(`newEvent.kinds.${k}`) }))} onChange={(k) => setValue('kind', k)} />
 
       <Text size="sm" weight="600">{t('newEvent.when')}</Text>
       <Row>

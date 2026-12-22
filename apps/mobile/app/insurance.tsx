@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { MoneyField } from '../src/components/MoneyField';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Field, Header, Hero, Loading, Screen, SectionHeader, Text, success } from '../src/components/ui';
+import { formatNumber } from '../src/i18n';
+import { api } from '../src/lib/api';
+import { errorMessage } from '../src/lib/errors';
+import { parseMoneyInput } from '../src/lib/moneyInput';
+import { moneyKey, SavingsOverview } from '../src/lib/savings';
+
+export default function InsuranceScreen() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: ['personal-savings'], queryFn: () => api<SavingsOverview>('/savings') });
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [monthly, setMonthly] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [action, setAction] = useState<'contribute' | 'withdraw_goal'>('contribute');
+  const [error, setError] = useState<string | null>(null);
+  const insurance = (query.data?.goals ?? []).filter((goal) => goal.kind === 'insurance');
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['personal-savings'] });
+    void qc.invalidateQueries({ queryKey: ['wallet'] });
+  };
+  const create = useMutation({
+    mutationFn: () => {
+      const contribution = parseMoneyInput(monthly);
+      if (!name.trim() || !Number.isSafeInteger(contribution) || contribution <= 0) throw new Error(t('insurance.invalidCreate'));
+      return api('/savings/goals', { method: 'POST', body: { kind: 'insurance', name: name.trim(), contribution_amount: contribution, frequency: 'monthly' } });
+    },
+    onSuccess: () => { success(); setCreating(false); setName(''); setMonthly(''); setError(null); refresh(); },
+    onError: (e) => setError(errorMessage(e, t)),
+  });
+  const move = useMutation({
+    mutationFn: () => {
+      const parsed = parseMoneyInput(amount);
+      if (!selected || !Number.isSafeInteger(parsed) || parsed <= 0) throw new Error(t('insurance.invalidAmount'));
+      if (action === 'withdraw_goal' && !reason.trim()) throw new Error(t('insurance.reasonRequired'));
+      return api(`/savings/${action}`, { method: 'POST', headers: { 'Idempotency-Key': moneyKey() }, body: { goal_id: selected, amount: parsed, ...(action === 'withdraw_goal' ? { reason: reason.trim() } : {}) } });
+    },
+    onSuccess: () => { success(); setAmount(''); setReason(''); setError(null); refresh(); },
+    onError: (e) => setError(errorMessage(e, t)),
+  });
+
+  if (query.isLoading) return <Loading />;
+  if (query.error || !query.data) return <Screen><Header title={t('insurance.title')} back /><ErrorState message={errorMessage(query.error, t)} onRetry={() => void query.refetch()} /></Screen>;
+  return <Screen bottomPad={50} onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
+    <Header title={t('insurance.title')} subtitle={t('insurance.subtitle')} back />
+    <Hero colors={['#14532D', '#166534']}>
+      <Text size="sm" color="#DCFCE7">{t('insurance.total')}</Text>
+      <Text size="xxl" serif color="#FFFFFF">{formatNumber(insurance.reduce((sum, goal) => sum + goal.balance, 0))} FCFA</Text>
+      <Text size="sm" color="#DCFCE7">{t('insurance.intro')}</Text>
+    </Hero>
+    <SectionHeader title={t('insurance.funds')} action={t('insurance.setup')} onAction={() => { setError(null); setCreating((value) => !value); }} />
+    {creating ? <Card className="gap-3">
+      <Field label={t('insurance.name')} value={name} onChangeText={setName} placeholder={t('insurance.nameHint')} />
+      <MoneyField label={t('insurance.monthlyAmount')} value={monthly} onChangeText={setMonthly} placeholder="10,000" />
+      <Text size="xs" muted>{t('insurance.recurringHint')}</Text>
+      <ErrorText message={error} />
+      <Button title={t('insurance.create')} loading={create.isPending} onPress={() => create.mutate()} />
+    </Card> : null}
+    {!insurance.length ? <EmptyState icon="shield-checkmark-outline" title={t('insurance.empty')} body={t('insurance.emptyHint')} action={t('insurance.setup')} onAction={() => setCreating(true)} /> : insurance.map((fund) => (
+      <Card key={fund.id} className="gap-2">
+        <Text weight="700">{fund.name}</Text>
+        <Text size="xl" weight="700">{formatNumber(fund.balance)} FCFA</Text>
+        <Text size="sm" muted>{t('insurance.monthlyPlan', { amount: formatNumber(fund.contribution_amount) })}</Text>
+        <Text size="xs" muted>{t('insurance.availableHint')}</Text>
+        <View className="flex-row gap-2">
+          <View className="flex-1"><Button title={t('insurance.addMoney')} variant="ghost" onPress={() => { setSelected(fund.id); setAction('contribute'); setError(null); }} /></View>
+          <View className="flex-1"><Button title={t('insurance.withdraw')} onPress={() => { setSelected(fund.id); setAction('withdraw_goal'); setError(null); }} /></View>
+        </View>
+      </Card>
+    ))}
+    {selected ? <Card className="gap-3">
+      <Text weight="700">{t(action === 'withdraw_goal' ? 'insurance.withdraw' : 'insurance.addMoney')}</Text>
+      <MoneyField label={t('insurance.amount')} value={amount} onChangeText={setAmount} />
+      {action === 'withdraw_goal' ? <Field label={t('insurance.reason')} value={reason} onChangeText={setReason} multiline /> : null}
+      <ErrorText message={error} />
+      <Button title={t(action === 'withdraw_goal' ? 'insurance.withdraw' : 'insurance.addMoney')} loading={move.isPending} onPress={() => move.mutate()} />
+    </Card> : null}
+  </Screen>;
+}

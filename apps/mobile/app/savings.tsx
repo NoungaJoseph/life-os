@@ -107,6 +107,7 @@ export default function Savings() {
   }
 
   const s = q.data;
+  const regularGoals = s.goals.filter((g) => g.kind !== 'insurance');
   const quickDates = [
     { key: 'quick1m', date: addDays(today, 30) },
     { key: 'quick2m', date: addDays(today, 60) },
@@ -174,7 +175,7 @@ export default function Savings() {
         </Card>
       ) : null}
 
-      {!s.goals.length ? (
+      {!regularGoals.length ? (
         <EmptyState
           icon="flag-outline"
           title={t('savings.empty')}
@@ -183,10 +184,11 @@ export default function Savings() {
           onAction={() => setCreating(true)}
         />
       ) : (
-        s.goals.map((g) => {
-          const remaining = g.remaining ?? Math.max(0, g.target_amount - g.balance);
-          const pct = g.progress_pct ?? Math.min(100, Math.round((g.balance / g.target_amount) * 100));
-          const unlocked = g.is_unlocked ?? g.balance >= g.target_amount;
+        regularGoals.map((g) => {
+          const targetAmount = Number(g.target_amount ?? 0);
+          const remaining = g.remaining ?? Math.max(0, targetAmount - g.balance);
+          const pct = g.progress_pct ?? (targetAmount ? Math.min(100, Math.round((g.balance / targetAmount) * 100)) : 0);
+          const unlocked = g.is_unlocked ?? g.balance >= targetAmount;
           return (
             <Card key={g.id} className="gap-2.5" onPress={() => router.push(`/savings/${g.id}`)}>
               <View className="flex-row items-center justify-between gap-2">
@@ -200,7 +202,7 @@ export default function Savings() {
                 </View>
                 <Pill label={t(unlocked ? 'savings.unlockedBadge' : 'savings.lockedBadge')} tone={unlocked ? 'success' : 'accent'} />
               </View>
-              <ProgressBar value={g.balance / g.target_amount} tone={unlocked ? 'success' : 'info'} />
+              <ProgressBar value={targetAmount ? g.balance / targetAmount : 0} tone={unlocked ? 'success' : 'info'} />
               <View className="flex-row items-center justify-between">
                 <Text size="sm" weight="600">{`${formatNumber(g.balance)} / ${formatNumber(g.target_amount)} FCFA`}</Text>
                 <Text size="xs" muted>{`${pct}%`}</Text>

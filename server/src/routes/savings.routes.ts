@@ -14,16 +14,24 @@ export const savingsRouter = Router();
 
 const goalBody = z.object({
   name: z.string().trim().min(2).max(100),
-  target_amount: z.number().int().positive().max(100_000_000),
+  kind: z.enum(['goal', 'insurance']).optional(),
+  target_amount: z.number().int().positive().max(100_000_000).optional(),
   contribution_amount: z.number().int().positive().max(10_000_000).optional(),
   frequency: z.enum(['daily', 'weekly', 'monthly']).optional(),
   target_date: isoDate.optional(),
   locked_until: isoDate.optional(),
-}).strict();
+}).strict().superRefine((body, ctx) => {
+  if (body.kind === 'insurance') {
+    if (!body.contribution_amount) ctx.addIssue({ code: 'custom', path: ['contribution_amount'], message: 'Monthly contribution is required for insurance' });
+  } else if (!body.target_amount) {
+    ctx.addIssue({ code: 'custom', path: ['target_amount'], message: 'Target amount is required' });
+  }
+});
 
 const moveBody = z.object({
   amount: z.number().int().positive().max(100_000_000),
   goal_id: z.string().uuid().optional(),
+  reason: z.string().trim().max(300).optional(),
 }).strict();
 
 const moneyKey = (req: any) => {
@@ -91,8 +99,7 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
   const uid = req.userId!;
   const { wallet } = await walletContext(uid, 'sandbox');
   const goalId = randomUUID();
-  const contributionAmount =
-    req.body.contribution_amount ?? Math.max(1, Math.round(Number(req.body.target_amount) / 10));
+  const contributionAmount = req.body.contribution_amount ?? Math.max(1, Math.round(Number(req.body.target_amount ?? 1000) / 10));
   const frequency = req.body.frequency ?? 'weekly';
 
   const account = await adminClient
@@ -103,7 +110,7 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
       code: `savings-goal:${goalId}`,
       kind: 'savings_goal',
       currency: 'XAF',
-      locked: true,
+      locked: req.body.kind !== 'insurance',
       metadata: { goal_id: goalId },
     })
     .select('id')
@@ -116,7 +123,8 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
       id: goalId,
       user_id: uid,
       name: req.body.name,
-      target_amount: req.body.target_amount,
+      kind: req.body.kind ?? 'goal',
+      target_amount: req.body.target_amount ?? null,
       contribution_amount: contributionAmount,
       frequency,
       ...(req.body.target_date ? { target_date: req.body.target_date } : {}),
@@ -134,12 +142,21 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
   savingsRouter.post(path, validate(moveBody), asyncHandler(async (req, res) => {
     const needsGoal = action === 'contribute' || action === 'withdraw_goal' || action === 'allocate' || action === 'release';
     if (needsGoal && !req.body.goal_id) throw badRequest('Choose a savings goal');
+    const goalInfo = needsGoal
+      ? await adminClient.from('personal_savings_goals').select('name,kind').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
+      : null;
+    if (goalInfo?.error) throw new AppError(500, 'SAVINGS_ERROR', goalInfo.error.message);
+    if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.reason?.trim()) {
+      throw badRequest('A reason is required for an insurance withdrawal');
+    }
+    if (needsGoal && !goalInfo?.data) throw badRequest('Savings goal not found');
     const { data, error } = await adminClient.rpc('move_personal_savings', {
       p_user: req.userId!,
       p_goal: req.body.goal_id ?? null,
       p_action: action,
       p_amount: req.body.amount,
       p_key: moneyKey(req),
+      p_reason: req.body.reason?.trim() ?? null,
     });
     if (error) {
       const insufficient = /insufficient/i.test(error.message);
@@ -150,10 +167,6 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
         error.message,
       );
     }
-    const goal = needsGoal
-      ? await adminClient.from('personal_savings_goals').select('name').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
-      : null;
-    if (goal?.error) throw new AppError(500, 'SAVINGS_ERROR', goal.error.message);
-    created(res, goal?.data?.name ? { ...data, goal_name: goal.data.name } : data);
+    created(res, goalInfo?.data?.name ? { ...data, goal_name: goalInfo.data.name } : data);
   }));
 }

@@ -22,7 +22,7 @@ export interface ResourceCfg {
   refs?: Record<string, string>;      // column -> table whose rows must belong to the same user
   upsertOn?: string[];                // POST becomes an upsert on (user_id + these columns)
   includeBuiltIn?: boolean;           // also list rows with user_id = null (read-only built-ins)
-  onUpdate?: (patch: Record<string, unknown>) => void;
+  onUpdate?: (patch: Record<string, unknown>, current?: Record<string, unknown>) => void;
 }
 
 const asFilter = (v: unknown): unknown => (v === 'true' ? true : v === 'false' ? false : v);
@@ -87,7 +87,14 @@ export function mountResource(router: Router, cfg: ResourceCfg) {
   router.patch(`${base}/:id`, validate(uuidParam, 'params'), validate(updateSchema), asyncHandler(async (req, res) => {
     await checkRefs(req, req.body);
     const patch = { ...req.body } as Record<string, unknown>;
-    cfg.onUpdate?.(patch);
+    let current: Record<string, unknown> | undefined;
+    if (cfg.onUpdate) {
+      const found = await req.db!.from(cfg.table).select('*').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+      if (found.error) throw dbFail(found.error);
+      if (!found.data) throw notFound(`${cfg.label} not found`);
+      current = found.data as Record<string, unknown>;
+    }
+    cfg.onUpdate?.(patch, current);
     if (Object.keys(patch).length === 0) throw notFound('Nothing to update');
     const { data, error } = await req.db!.from(cfg.table).update(patch).eq('id', req.params.id).eq('user_id', req.userId!).select().maybeSingle();
     if (error) throw dbFail(error);

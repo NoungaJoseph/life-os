@@ -13,14 +13,14 @@ export const formsEn = {
   newHabit: {
     title: 'New habit', subtitle: 'Small and repeatable beats big and occasional', habit: 'Habit', habitPlaceholder: 'e.g. Read for 20 minutes',
     often: 'How often?', timesPerWeek: 'Times per week', timesPerMonth: 'Times per month', preferredTime: 'Preferred time (optional)',
-    area: 'Life area (optional)', why: 'Why does it matter? (optional)', create: 'Create habit',
+    area: 'Life area (optional)', noArea: 'No life area', why: 'Why does it matter? (optional)', create: 'Create habit',
     freq: { daily: 'Every day', weekdays: 'Weekdays', custom: 'Pick days', weekly: 'Weekly', monthly: 'Monthly' },
     days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
     errors: { name: 'Name your habit', time: 'Use 24-hour time like 07:30', pickDay: 'Pick at least one day.' },
   },
   newTask: {
     title: 'New task', what: 'What needs doing?', when: 'When', today: 'Today', tomorrow: 'Tomorrow', nextWeek: 'Next week', noDate: 'No date',
-    orDate: 'Or choose a date', repeat: 'Repeat this task', recurrence: { once: 'One time', weekly: 'Every week', monthly: 'Every month' }, priority: 'Priority', goal: 'Supports which goal? (optional)', notes: 'Notes (optional)', add: 'Add task',
+    orDate: 'Or choose a date', repeat: 'Repeat this task', recurrence: { once: 'One time', weekly: 'Every week', monthly: 'Every month' }, priority: 'Priority', goal: 'Supports which goal? (optional)', noGoal: 'No linked goal', notes: 'Notes (optional)', add: 'Add task',
     priorities: { low: 'Low', medium: 'Medium', high: 'High' },
     errors: { title: 'Give the task a name', date: 'Use YYYY-MM-DD' },
   },
@@ -144,14 +144,14 @@ export const formsFr: typeof formsEn = {
   newHabit: {
     title: 'Nouvelle habitude', subtitle: 'Petit et régulier vaut mieux que grand et occasionnel', habit: 'Habitude', habitPlaceholder: 'ex. Lire 20 minutes',
     often: 'À quelle fréquence ?', timesPerWeek: 'Fois par semaine', timesPerMonth: 'Fois par mois', preferredTime: 'Heure préférée (facultatif)',
-    area: 'Domaine de vie (facultatif)', why: 'Pourquoi est-ce important ? (facultatif)', create: "Créer l'habitude",
+    area: 'Domaine de vie (facultatif)', noArea: 'Aucun domaine de vie', why: 'Pourquoi est-ce important ? (facultatif)', create: "Créer l'habitude",
     freq: { daily: 'Tous les jours', weekdays: 'En semaine', custom: 'Choisir les jours', weekly: 'Chaque semaine', monthly: 'Chaque mois' },
     days: { mon: 'Lun', tue: 'Mar', wed: 'Mer', thu: 'Jeu', fri: 'Ven', sat: 'Sam', sun: 'Dim' },
     errors: { name: 'Nommez votre habitude', time: "Utilisez l'heure au format 24 h, par exemple 07:30", pickDay: 'Choisissez au moins un jour.' },
   },
   newTask: {
     title: 'Nouvelle tâche', what: 'Que faut-il faire ?', when: 'Quand', today: "Aujourd'hui", tomorrow: 'Demain', nextWeek: 'Semaine prochaine', noDate: 'Sans date',
-    orDate: 'Ou choisissez une date', repeat: 'Répéter cette tâche', recurrence: { once: 'Une fois', weekly: 'Chaque semaine', monthly: 'Chaque mois' }, priority: 'Priorité', goal: 'Pour quel objectif ? (facultatif)', notes: 'Notes (facultatif)', add: 'Ajouter la tâche',
+    orDate: 'Ou choisissez une date', repeat: 'Répéter cette tâche', recurrence: { once: 'Une fois', weekly: 'Chaque semaine', monthly: 'Chaque mois' }, priority: 'Priorité', goal: 'Pour quel objectif ? (facultatif)', noGoal: 'Aucun objectif lié', notes: 'Notes (facultatif)', add: 'Ajouter la tâche',
     priorities: { low: 'Basse', medium: 'Moyenne', high: 'Haute' },
     errors: { title: 'Donnez un nom à la tâche', date: 'Utilisez AAAA-MM-JJ' },
   },

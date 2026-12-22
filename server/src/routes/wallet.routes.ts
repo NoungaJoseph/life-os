@@ -73,7 +73,8 @@ walletRouter.get('/wallet/transactions', validate(transactionListQuery, 'query')
       goalId = row.entries.map((entry: any) => entry?.metadata?.goal_id).find((id: unknown) => typeof id === 'string');
     }
     const goalName = typeof goalId === 'string' ? goalNames.get(goalId) : undefined;
-    return goalName ? { ...row, goal_name: goalName } : row;
+    const reason = typeof row.metadata?.reason === 'string' ? row.metadata.reason : undefined;
+    return { ...row, ...(goalName ? { goal_name: goalName } : {}), ...(reason ? { reason } : {}) };
   });
   const slice = enriched.slice((page - 1) * pageSize, page * pageSize);
   ok(res, slice, { page, pageSize, total: enriched.length });

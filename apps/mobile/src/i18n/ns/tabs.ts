@@ -1,7 +1,7 @@
 /** Strings for the primary app destinations, shared domain components and server insights. */
 export const tabsEn = {
   tabs: {
-    home: 'Home', goals: 'Goals', planner: 'Planner', areas: 'Life Areas', profile: 'Profile', today: 'Today', plan: 'Plan', money: 'Money',
+    home: 'Home', goals: 'Goals', planner: 'Planner', areas: 'Life Areas', profile: 'Profile', analysis: 'Analysis', today: 'Today', plan: 'Plan', money: 'Money',
     quickActions: 'Quick actions', closeMenu: 'Close menu',
     addTask: 'Add task', addTaskHint: 'Something to do today or later',
     addHabit: 'Add habit', addHabitHint: 'Build a routine that sticks',
@@ -17,6 +17,7 @@ export const tabsEn = {
     wallet: 'Wallet', walletBody: 'Balance, deposits, withdrawals and transfers',
     overview: 'Monthly overview', overviewBody: 'Income, spending, budgets and trends',
     savings: 'Personal savings', savingsBody: 'Save toward a purpose at your own pace',
+    insurance: 'My insurance', insuranceBody: 'Build a personal fund for health and unexpected needs',
     family: 'Family savings', familyBody: 'Build a shared reserve with people you trust',
     groups: 'Savings groups', groupsBody: 'Structured contributions with clear ownership',
     vault: 'Vault', vaultBody: 'Protect money assigned to your priorities',
@@ -27,6 +28,7 @@ export const tabsEn = {
     greeting: '{{greeting}}, {{name}}',
     loadError: 'Could not load your dashboard.',
     toDo: '{{count}} to do', nothingPending: 'Nothing pending', habitsProgress: '{{done}}/{{due}} habits',
+    focusToday: 'FOCUS TODAY', focusTask: 'NEXT PRIORITY', focusGoal: 'ACTIVE GOAL', focusHabit: 'UP NEXT', focusTaskHint: 'A clear next step for today', focusHabitHint: 'A small action to keep your routine moving', focusNoItem: 'A clear day', focusEmptyTitle: 'Choose what matters most', focusEmptyBody: 'Set one intention and take the first step.', focusContinue: 'Continue', focusPlan: 'Open planner', quickTask: 'Task', quickHabit: 'Habit', quickGoal: 'Goal',
     momentum: 'MOMENTUM', momentumSubline: 'A steady rhythm, built one day at a time.', momentumHint: 'Momentum appears after a few days of habits, tasks and dated goals.',
     emptyTitle: 'Your day is a blank page', emptyBody: 'Add a task, a habit or a goal with the + button to get started.',
     insights: 'Smart insights', insightReadMore: 'Read the breakdown', insightSlide: 'Insight', insightBreakdownTitle: 'Full breakdown', insightSignalsTitle: 'Signals behind this insight', insightContextTitle: 'What to do next', insightGoToSource: 'Open related section', insightNotFound: 'This insight is no longer available.',
@@ -39,7 +41,9 @@ export const tabsEn = {
     habits: 'Daily habits', noHabitsTitle: 'No habits scheduled today', noHabitsBody: 'Small, repeated actions shape who you become.',
     habitLabel: 'Habit {{name}}', overDays: '{{pct}}% over 30 days', atRisk: 'At risk',
     goalProgress: 'Goal progress', allGoals: 'All goals',
-    balance: 'Life balance', balanceNote: 'Based on what you completed in the last 14 days.',
+    balance: 'Life balance', balanceNote: 'Based on what you completed in the last 14 days.', allTasks: 'All tasks', goalsButton: 'Goals',
+    lifeFollowUp: 'Life areas check-in', waterFollowUp: 'Water today: {{amount}} / {{target}} ml',
+    featuredGoal: 'FEATURED GOAL', viewGoal: 'View goal', goalTarget: '{{pct}}% complete', completeLabel: 'COMPLETE', tasksOpen: 'TASKS OPEN', todayAtAGlance: '{{count}} of {{total}} habits done', todoSummary: '{{count}} open', eventsRow: 'Upcoming events', eventsHint: 'Open your planner', moneyRow: 'Money', moneyHint: 'View your finances', progressNote: 'YOUR MOMENTUM', progressHeadline: '{{pct}}% momentum', progressCaption: '{{done}}/{{due}} habits done · {{tasks}} tasks open',
     intentions: [
       'Small steps, taken daily, build a life.', 'Do the next right thing.', 'Consistency beats intensity.', 'Today is a chance to keep a promise to yourself.',
       'Start where you are. Use what you have.', 'Progress, not perfection.', 'Protect your focus; it is your most valuable asset.',
@@ -47,6 +51,8 @@ export const tabsEn = {
       'Discipline is choosing what you want most over what you want now.',
     ],
   },
+  preferences: { title: 'Preferences', subtitle: 'Set your currency and app language', regional: 'Regional settings', regionalHint: 'These choices shape how your app displays information.', chooseCurrency: 'Choose a currency', chooseLanguage: 'Choose a language', saveChanges: 'Save changes', note: 'Your language choice updates the app right away after saving.' },
+  analysis: { subtitle: 'Goals, patterns and useful next steps', overview: 'Your progress at a glance', overviewBody: '{{momentum}}% momentum across {{count}} active goals', goalsTitle: 'Goal progress', allInsights: 'Other insights', noInsights: 'No new insights yet.', reports: 'Open reports', loadError: 'Could not load your analysis.' },
   goals: {
     title: 'Goals', subtitle: "From your long-term vision down to today's actions", all: 'All', loadError: 'Could not load goals.',
     emptyTitle: 'No goals yet', emptyBody: 'Start with one long-term goal, then break it into smaller steps.', create: 'Create a goal',
@@ -82,8 +88,9 @@ export const tabsEn = {
   },
   profile: {
     title: 'Profile', loadError: 'Could not load your profile.',
+    accountOverview: 'Your account and personal progress', todayProgress: 'TODAY',
     prefs: 'Currency · {{currency}}   Time zone · {{tz}}', editSetup: 'Edit my setup',
-    patterns: 'Your patterns',
+    patterns: 'Your patterns', preferences: 'Personal preferences', rate: '{{pct}}% over 30 days',
     learning: 'Keep using the app for a week or two. The app will learn when you do your best work and where you slip, using only your own data.',
     mostProductive: 'Most productive', mostProductiveValue: '{{weekday}} around {{hour}}',
     completion: 'Task completion (28 days)', late: 'Finished tasks land about {{days}} days after their due date on average.',
@@ -148,7 +155,7 @@ export const tabsEn = {
 
 export const tabsFr: typeof tabsEn = {
   tabs: {
-    home: 'Accueil', goals: 'Objectifs', planner: 'Agenda', areas: 'Domaines', profile: 'Profil', today: "Aujourd'hui", plan: 'Plan', money: 'Argent',
+    home: 'Accueil', goals: 'Objectifs', planner: 'Agenda', areas: 'Domaines', profile: 'Profil', analysis: 'Analyse', today: "Aujourd'hui", plan: 'Plan', money: 'Argent',
     quickActions: 'Actions rapides', closeMenu: 'Fermer le menu',
     addTask: 'Ajouter une tâche', addTaskHint: "Quelque chose à faire aujourd'hui ou plus tard",
     addHabit: 'Ajouter une habitude', addHabitHint: 'Créez une routine qui dure',
@@ -164,6 +171,7 @@ export const tabsFr: typeof tabsEn = {
     wallet: 'Portefeuille', walletBody: 'Solde, d\u00e9p\u00f4ts, retraits et transferts',
     overview: 'Vue mensuelle', overviewBody: 'Revenus, d\u00e9penses, budgets et tendances',
     savings: '\u00c9pargne personnelle', savingsBody: '\u00c9pargnez \u00e0 votre rythme pour un objectif',
+    insurance: 'Mon assurance', insuranceBody: 'Constituez un fonds personnel pour la sant\u00e9 et les impr\u00e9vus',
     family: '\u00c9pargne familiale', familyBody: 'Constituez une r\u00e9serve avec vos proches',
     groups: "Groupes d'\u00e9pargne", groupsBody: 'Des cotisations structur\u00e9es et transparentes',
     vault: 'Coffre', vaultBody: "Prot\u00e9gez l'argent affect\u00e9 \u00e0 vos priorit\u00e9s",
@@ -174,6 +182,7 @@ export const tabsFr: typeof tabsEn = {
     greeting: '{{greeting}}, {{name}}',
     loadError: 'Impossible de charger votre tableau de bord.',
     toDo: '{{count}} à faire', nothingPending: 'Rien en attente', habitsProgress: '{{done}}/{{due}} habitudes',
+    focusToday: 'PRIORITÉ DU JOUR', focusTask: 'PROCHAINE ACTION', focusGoal: 'OBJECTIF ACTIF', focusHabit: 'À SUIVRE', focusTaskHint: 'Une prochaine étape claire pour aujourd’hui', focusHabitHint: 'Une petite action pour garder votre routine', focusNoItem: 'Une journée à vous', focusEmptyTitle: 'Choisissez ce qui compte le plus', focusEmptyBody: 'Fixez une intention et faites le premier pas.', focusContinue: 'Continuer', focusPlan: 'Ouvrir le planning', quickTask: 'Tâche', quickHabit: 'Habitude', quickGoal: 'Objectif',
     momentum: 'ÉLAN', momentumSubline: 'Un rythme construit jour apres jour.', momentumHint: "L'élan apparaît après quelques jours d'habitudes, de tâches et d'objectifs datés.",
     emptyTitle: 'Votre journée est une page blanche', emptyBody: 'Ajoutez une tâche, une habitude ou un objectif avec le bouton + pour commencer.',
     insights: 'Analyses intelligentes', insightReadMore: 'Voir les d\u00E9tails', insightSlide: 'Conseil', insightBreakdownTitle: 'Analyse d\u00E9taill\u00E9e', insightSignalsTitle: 'Elements derri\u00E8re cette analyse', insightContextTitle: 'Prochaine \u00E9tape', insightGoToSource: 'Ouvrir la section associ\u00E9e', insightNotFound: "Analyse indisponible.",
@@ -186,7 +195,9 @@ export const tabsFr: typeof tabsEn = {
     habits: 'Habitudes du jour', noHabitsTitle: "Aucune habitude prévue aujourd'hui", noHabitsBody: 'De petites actions répétées façonnent la personne que vous devenez.',
     habitLabel: 'Habitude {{name}}', overDays: '{{pct}} % sur 30 jours', atRisk: 'À risque',
     goalProgress: 'Progression des objectifs', allGoals: 'Tous les objectifs',
-    balance: 'Équilibre de vie', balanceNote: 'Basé sur ce que vous avez accompli ces 14 derniers jours.',
+    balance: 'Équilibre de vie', balanceNote: 'Basé sur ce que vous avez accompli ces 14 derniers jours.', allTasks: 'Toutes les tâches', goalsButton: 'Objectifs',
+    lifeFollowUp: 'Suivi de vos domaines de vie', waterFollowUp: 'Eau aujourd’hui : {{amount}} / {{target}} ml',
+    featuredGoal: 'OBJECTIF À LA UNE', viewGoal: 'Voir l’objectif', goalTarget: '{{pct}} % accompli', completeLabel: 'TERMINÉ', tasksOpen: 'TÂCHES OUVERTES', todayAtAGlance: '{{count}} sur {{total}} habitudes faites', todoSummary: '{{count}} ouvertes', eventsRow: 'Événements à venir', eventsHint: 'Ouvrir le planning', moneyRow: 'Finances', moneyHint: 'Voir vos finances', progressNote: 'VOTRE ÉLAN', progressHeadline: '{{pct}} % d’élan', progressCaption: '{{done}}/{{due}} habitudes faites · {{tasks}} tâches ouvertes',
     intentions: [
       'De petits pas, faits chaque jour, construisent une vie.', 'Fais la prochaine bonne chose.', 'La constance l’emporte sur l’intensité.', "Aujourd'hui est l'occasion de tenir une promesse faite à vous-même.",
       'Partez de là où vous êtes. Utilisez ce que vous avez.', 'Le progrès, pas la perfection.', 'Protégez votre concentration : c’est votre atout le plus précieux.',
@@ -217,6 +228,8 @@ export const tabsFr: typeof tabsEn = {
     },
     habits: 'Habitudes', newHabit: 'Nouvelle habitude', noHabitsTitle: "Aucune habitude aujourd'hui", noHabitsBody: 'Créez une habitude pour bâtir une routine.',
   },
+  preferences: { title: 'Préférences', subtitle: 'Choisissez votre devise et la langue de l’application', regional: 'Paramètres régionaux', regionalHint: 'Ces choix déterminent comment les informations s’affichent.', chooseCurrency: 'Choisir une devise', chooseLanguage: 'Choisir une langue', saveChanges: 'Enregistrer les modifications', note: 'La langue choisie s’applique immédiatement après l’enregistrement.' },
+  analysis: { subtitle: 'Objectifs, tendances et prochaines étapes utiles', overview: 'Votre progression en bref', overviewBody: '{{momentum}} % d’élan sur {{count}} objectifs actifs', goalsTitle: 'Progression des objectifs', allInsights: 'Autres analyses', noInsights: 'Aucune nouvelle analyse pour le moment.', reports: 'Ouvrir les rapports', loadError: 'Impossible de charger votre analyse.' },
   areas: {
     title: 'Domaines de vie', subtitle: 'Cinq piliers, dix domaines, une vie équilibrée', loadError: 'Impossible de charger vos domaines de vie.',
     tools: 'Outils',
@@ -229,8 +242,9 @@ export const tabsFr: typeof tabsEn = {
   },
   profile: {
     title: 'Profil', loadError: 'Impossible de charger votre profil.',
+    accountOverview: 'Votre compte et vos progrès personnels', todayProgress: "AUJOURD'HUI",
     prefs: 'Devise · {{currency}}   Fuseau horaire · {{tz}}', editSetup: 'Modifier ma configuration',
-    patterns: 'Vos habitudes de travail',
+    patterns: 'Vos habitudes de travail', preferences: 'Préférences personnelles', rate: '{{pct}} % sur 30 jours',
     learning: "Utilisez l'application pendant une semaine ou deux. Elle apprendra quand vous travaillez le mieux et où vous relâchez, en utilisant uniquement vos propres données.",
     mostProductive: 'Moment le plus productif', mostProductiveValue: '{{weekday}} vers {{hour}}',
     completion: 'Tâches accomplies (28 jours)', late: 'Les tâches terminées le sont en moyenne environ {{days}} jours après leur échéance.',

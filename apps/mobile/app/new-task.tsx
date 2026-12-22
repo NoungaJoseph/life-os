@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { Button, Chip, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
+import { Button, Chip, Dropdown, ErrorText, Field, Header, Row, Screen, Text, success } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { errorMessage } from '../src/lib/errors';
 import { addDays } from '../src/lib/dates';
@@ -67,16 +67,9 @@ export default function NewTask() {
       <Controller control={control} name="due_date" render={({ field, fieldState }) => (
         <DateField label={t('newTask.orDate')} value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
       )} />
-      <Text size="sm" weight="600">{t('newTask.repeat')}</Text>
-      <Row>{(['once', 'weekly', 'monthly'] as const).map((value) => <Chip key={value} label={t(`newTask.recurrence.${value}`)} selected={recurrence === value} onPress={() => setValue('recurrence_rule', value)} />)}</Row>
-      <Text size="sm" weight="600">{t('newTask.priority')}</Text>
-      <Row>{(['low', 'medium', 'high'] as const).map((p) => <Chip key={p} label={t(`newTask.priorities.${p}`)} selected={prio === p} onPress={() => setValue('priority', p)} />)}</Row>
-      {activeGoals.length > 0 && (
-        <>
-          <Text size="sm" weight="600">{t('newTask.goal')}</Text>
-          <Row>{activeGoals.slice(0, 12).map((g) => <Chip key={g.id} label={g.title.length > 28 ? `${g.title.slice(0, 27)}…` : g.title} selected={goalId === g.id} onPress={() => setValue('goal_id', goalId === g.id ? undefined : g.id)} />)}</Row>
-        </>
-      )}
+      <Dropdown label={t('newTask.repeat')} value={recurrence} placeholder={t('newTask.repeat')} options={(['once', 'weekly', 'monthly'] as const).map((value) => ({ value, label: t(`newTask.recurrence.${value}`) }))} onChange={(value) => setValue('recurrence_rule', value)} />
+      <Dropdown label={t('newTask.priority')} value={prio} placeholder={t('newTask.priority')} options={(['low', 'medium', 'high'] as const).map((value) => ({ value, label: t(`newTask.priorities.${value}`) }))} onChange={(value) => setValue('priority', value)} />
+      {activeGoals.length > 0 && <Dropdown label={t('newTask.goal')} value={goalId} placeholder={t('newTask.goal')} options={[{ value: '', label: t('newTask.noGoal') }, ...activeGoals.slice(0, 100).map((g) => ({ value: g.id, label: g.title }))]} onChange={(value) => setValue('goal_id', value || undefined)} />}
       <Controller control={control} name="notes" render={({ field }) => <Field label={t('newTask.notes')} multiline value={field.value ?? ''} onChangeText={field.onChange} />} />
       <ErrorText message={error} />
       <Button title={t('newTask.add')} loading={create.isPending} onPress={handleSubmit((f) => { setError(null); create.mutate(f); })} />

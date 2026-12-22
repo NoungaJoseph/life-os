@@ -51,6 +51,15 @@ export const savingsEn = {
     regularGroups: 'Regular savings groups',
     familyGroups: 'Family emergency funds',
   },
+  insurance: {
+    title: 'My insurance', subtitle: 'Your personal, withdrawable safety fund', total: 'Insurance money saved',
+    intro: 'Keep saving over time. Withdraw when you need to and continue contributing afterward.', funds: 'My insurance fund', setup: 'Set up fund',
+    name: 'Fund name', nameHint: 'My insurance', monthlyAmount: 'Planned monthly saving in FCFA', recurringHint: 'This sets your monthly plan. Add each real contribution from your wallet when you save.',
+    create: 'Save monthly plan', invalidCreate: 'Enter a fund name and a monthly amount above zero.', empty: 'Set up your insurance fund', emptyHint: 'Choose how much you plan to save each month. Your balance stays available for your own needs.',
+    monthlyPlan: 'Monthly plan: {{amount}} FCFA', availableHint: 'Withdrawals are available whenever you need them, up to the balance in this fund.',
+    addMoney: 'Add money', withdraw: 'Withdraw', amount: 'Amount in FCFA', reason: 'Reason for withdrawal (required)',
+    invalidAmount: 'Enter an amount above zero.', reasonRequired: 'Write a reason before withdrawing.',
+  },
   familySavings: {
     title: 'Family emergency funds', subtitle: 'Save together in one shared fund', create: 'Create family fund', join: 'Join with invite code',
     empty: 'No family fund yet.', name: 'Fund name', namePlaceholder: 'Family emergency fund', code: 'Invite code', invite: 'Invite family', share: 'Share invite link',
@@ -116,6 +125,15 @@ export const savingsFr: typeof savingsEn = {
     groups: 'Épargner ensemble',
     regularGroups: 'Groupes d’épargne classiques',
     familyGroups: 'Fonds d’urgence familiaux',
+  },
+  insurance: {
+    title: 'Mon assurance', subtitle: 'Votre fonds personnel disponible à tout moment', total: 'Épargne assurance',
+    intro: 'Épargnez dans la durée. Retirez de l’argent si nécessaire, puis continuez à contribuer.', funds: 'Mon fonds assurance', setup: 'Configurer le fonds',
+    name: 'Nom du fonds', nameHint: 'Mon assurance', monthlyAmount: 'Épargne mensuelle prévue en FCFA', recurringHint: 'Cela définit votre plan mensuel. Ajoutez chaque versement réel depuis votre portefeuille.',
+    create: 'Enregistrer le plan mensuel', invalidCreate: 'Saisissez un nom et un montant mensuel supérieur à zéro.', empty: 'Configurez votre fonds assurance', emptyHint: 'Choisissez le montant que vous prévoyez d’épargner chaque mois. Le solde reste disponible pour vos besoins.',
+    monthlyPlan: 'Plan mensuel : {{amount}} FCFA', availableHint: 'Vous pouvez retirer à tout moment, dans la limite du solde de ce fonds.',
+    addMoney: 'Ajouter de l’argent', withdraw: 'Retirer', amount: 'Montant en FCFA', reason: 'Motif du retrait (obligatoire)',
+    invalidAmount: 'Saisissez un montant supérieur à zéro.', reasonRequired: 'Indiquez un motif avant le retrait.',
   },
   familySavings: {
     title: 'Fonds d’urgence familiaux', subtitle: 'Épargnez ensemble dans un fonds commun', create: 'Créer un fonds familial', join: 'Rejoindre avec un code',

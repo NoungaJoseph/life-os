@@ -23,7 +23,7 @@ import {
 import { useTheme } from '../src/theme/useTheme';
 
 type Wallet = { id: string; balance: number; currency: string; daily_limit: number };
-type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string; goal_name?: string };
+type Tx = { id: string; kind: string; status: string; amount: number; currency: string; created_at: string; goal_name?: string; reason?: string };
 type PaylinkConfig = {
   gateway?: 'sandbox' | 'fapshi' | 'nkwa' | 'unconfigured';
   payment_flow?: 'direct' | 'paylink';
@@ -426,6 +426,7 @@ export default function WalletScreen() {
                     : t(`wallet.kind.${item.kind}`)}
               </Text>
               <Text size="xs" muted>{new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium' }).format(new Date(item.created_at))}</Text>
+              {item.reason ? <Text size="xs" muted>{t('insurance.reason')}: {item.reason}</Text> : null}
             </View>
             <View className="items-end gap-1">
               <Text weight="700" color={item.kind === 'deposit' ? th.success : th.text}>

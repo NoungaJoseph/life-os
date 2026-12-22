@@ -13,6 +13,8 @@ const CUR = z.string().length(3).transform((s) => s.toUpperCase());
 const TS = z.string().datetime({ offset: true });
 const E = <V extends [string, ...string[]]>(...v: V) => z.enum(v);
 const MEAL = E('breakfast', 'lunch', 'dinner', 'snack');
+const INCOME_CATEGORY = E('salary', 'business_income', 'investment_income', 'gift', 'other');
+const GROCERY_CATEGORY = E('produce', 'protein', 'dairy', 'grains', 'pantry', 'household', 'personal_care', 'other');
 const PRIORITY = E('low', 'medium', 'high');
 const FIRST_OF_MONTH = z.string().regex(/^\d{4}-\d{2}-01$/, 'Use the first day of the month, YYYY-MM-01');
 const nowIso = () => new Date().toISOString();
@@ -33,13 +35,13 @@ export const resources: ResourceCfg[] = [
 
   // ---- Finance
   { path: 'income', table: 'income_records', label: 'Income record', order: [['received_on', false], ['created_at', false]], filters: ['project_id', 'category'], dateCol: 'received_on', required: ['amount'],
-    shape: { amount: N, currency: CUR, source: T(120), category: T(60), received_on: D, notes: T(1000), project_id: U }, refs: { project_id: 'projects' } },
+    shape: { amount: N, currency: CUR, source: T(120), category: INCOME_CATEGORY, received_on: D, notes: T(1000), project_id: U }, refs: { project_id: 'projects' } },
   { path: 'expenses', table: 'expense_records', label: 'Expense', order: [['spent_on', false], ['created_at', false]], filters: ['category', 'project_id'], dateCol: 'spent_on', required: ['amount'],
     shape: { amount: N, currency: CUR, category: S(60), description: T(200), spent_on: D, notes: T(1000), project_id: U }, refs: { project_id: 'projects' } },
   { path: 'budgets', table: 'budgets', label: 'Budget', order: [['category', true]], filters: ['month'], required: ['category', 'month', 'amount'], upsertOn: ['category', 'month'],
     shape: { category: S(60), month: FIRST_OF_MONTH, amount: N } },
   { path: 'savings-goals', table: 'savings_goals', label: 'Savings goal', order: [['created_at', false]], filters: ['kind'], required: ['name', 'target_amount'],
-    shape: { name: S(120), kind: E('emergency', 'short_term', 'long_term', 'locked', 'other'), target_amount: z.number().positive().max(1e12), currency: CUR, target_date: D, notes: T(1000) } },
+    shape: { name: S(120), kind: E('emergency', 'health', 'short_term', 'long_term', 'locked', 'other'), target_amount: z.number().positive().max(1e12), monthly_contribution: N, currency: CUR, target_date: D, notes: T(1000) } },
   { path: 'savings-transactions', table: 'savings_transactions', label: 'Savings goal', order: [['occurred_on', false], ['created_at', false]], filters: ['savings_goal_id'], dateCol: 'occurred_on', required: ['savings_goal_id', 'amount'],
     shape: { savings_goal_id: U, amount: z.number().min(-1e12).max(1e12).refine((n) => n !== 0, 'Amount cannot be zero'), occurred_on: D, note: T(300) }, refs: { savings_goal_id: 'savings_goals' } },
   { path: 'external-savings', table: 'external_savings_accounts', label: 'Savings account', order: [['created_at', false]], required: ['provider'],
@@ -58,7 +60,15 @@ export const resources: ResourceCfg[] = [
   { path: 'calendar-events', table: 'calendar_events', label: 'Event', order: [['starts_at', true]], filters: ['kind'], dateCol: 'starts_at', dateIsTimestamp: true, required: ['title', 'starts_at'],
     shape: { title: S(200), kind: E('event', 'meeting', 'follow_up', 'reminder', 'birthday'), starts_at: TS, ends_at: TS, location: T(200), notes: T(1000), life_area_id: U, recurrence_rule: E('yearly') }, refs: { life_area_id: 'life_areas' } },
   { path: 'work-responsibilities', table: 'work_responsibilities', label: 'Responsibility', order: [['created_at', false]], filters: ['status', 'frequency'], required: ['title'],
-    shape: { title: S(200), description: T(1000), frequency: E('daily', 'weekly', 'monthly', 'ad_hoc'), status: E('active', 'paused', 'done') } },
+    shape: { title: S(200), description: T(1000), frequency: E('daily', 'weekly', 'monthly', 'ad_hoc'), status: E('active', 'paused', 'done'), next_due_on: D, last_completed_on: D, reminder_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) },
+    onUpdate: (patch, current) => {
+      if (patch.status === 'done') {
+        const date = new Date(`${String(current?.next_due_on ?? todayUtc())}T12:00:00Z`);
+        const days = current?.frequency === 'daily' ? 1 : current?.frequency === 'monthly' ? 30 : 7;
+        date.setUTCDate(date.getUTCDate() + days);
+        patch.last_completed_on = todayUtc(); patch.next_due_on = date.toISOString().slice(0, 10); patch.status = 'active';
+      } else if (patch.status === 'active') patch.last_completed_on = null;
+    } },
 
   // ---- Social
   { path: 'social-platforms', table: 'social_platforms', label: 'Platform', order: [['name', true]], required: ['name'],
@@ -72,21 +82,21 @@ export const resources: ResourceCfg[] = [
   { path: 'grocery-lists', table: 'grocery_lists', label: 'Grocery list', order: [['created_at', false]], filters: ['kind'], required: ['name'],
     shape: { name: S(120), kind: E('monthly', 'weekly'), budget: N, starts_on: D } },
   { path: 'grocery-items', table: 'grocery_items', label: 'Grocery list', order: [['purchased', true], ['created_at', true]], filters: ['list_id', 'purchased', 'perishable'], required: ['list_id', 'name'],
-    shape: { list_id: U, name: S(120), quantity: T(40), category: T(60), perishable: B, estimated_price: N, actual_price: N, purchased: B }, refs: { list_id: 'grocery_lists' } },
+    shape: { list_id: U, name: S(120), quantity: T(40), category: GROCERY_CATEGORY, perishable: B, estimated_price: N, actual_price: N, purchased: B }, refs: { list_id: 'grocery_lists' } },
   { path: 'food-inventory', table: 'food_inventory', label: 'Food item', order: [['expires_on', true]], required: ['name'],
-    shape: { name: S(120), quantity: T(40), category: T(60), purchased_on: D, expires_on: D, notes: T(500) } },
+    shape: { name: S(120), quantity: T(40), category: GROCERY_CATEGORY, purchased_on: D, expires_on: D, notes: T(500) } },
   { path: 'meals', table: 'meals', label: 'Meal', order: [['name', true]], filters: ['meal_type'], required: ['name'],
     shape: { name: S(120), meal_type: MEAL, ingredients: T(2000), notes: T(1000) } },
   { path: 'meal-plans', table: 'meal_plans', label: 'Meal', order: [['plan_date', true]], filters: ['meal_type'], dateCol: 'plan_date', required: ['plan_date', 'meal_type'],
     shape: { plan_date: D, meal_type: MEAL, meal_id: U, custom_name: T(120), prep_notes: T(1000) }, refs: { meal_id: 'meals' } },
   { path: 'food-logs', table: 'food_logs', label: 'Food log', order: [['logged_on', false], ['created_at', false]], filters: ['meal_type'], dateCol: 'logged_on', required: ['meal_type', 'description'],
-    shape: { logged_on: D, meal_type: MEAL, description: S(300), food_groups: z.array(S(40)).max(10), notes: T(500) } },
+    shape: { logged_on: D, meal_type: MEAL, description: S(300), food_groups: z.array(S(40)).max(10), calories_kcal: z.number().min(0).max(20000), protein_g: z.number().min(0).max(1000), carbs_g: z.number().min(0).max(2000), fat_g: z.number().min(0).max(1000), nutrition_note: T(300), notes: T(500) } },
   { path: 'water-logs', table: 'water_logs', label: 'Water log', order: [['logged_on', false], ['created_at', false]], dateCol: 'logged_on', required: ['amount_ml'],
     shape: { logged_on: D, amount_ml: I(1, 5000) } },
 
   // ---- Fitness (built-in routines are read-only)
   { path: 'workouts', table: 'workouts', label: 'Workout', order: [['created_at', true]], filters: ['kind', 'level'], required: ['name'], includeBuiltIn: true,
-    shape: { name: S(120), kind: E('home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), level: E('beginner', 'intermediate', 'advanced'), equipment: T(120), duration_min: I(1, 600), instructions: T() } },
+    shape: { name: S(120), kind: E('gym', 'home', 'walking', 'running', 'football', 'mobility', 'strength', 'recovery', 'other'), level: E('beginner', 'intermediate', 'advanced'), equipment: T(120), duration_min: I(1, 600), instructions: T() } },
   { path: 'workout-logs', table: 'workout_logs', label: 'Workout', order: [['logged_on', false], ['created_at', false]], filters: ['kind'], dateCol: 'logged_on', required: ['name'],
     shape: { name: S(120), workout_id: U, kind: T(30), logged_on: D, duration_min: I(0, 1440), intensity: E('easy', 'moderate', 'hard'), is_rest_day: B, notes: T(1000) } },
 
