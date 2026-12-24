@@ -2,6 +2,8 @@ import { deviceInfo } from './device';
 import { AppSession, getAppSession, setAppSession } from './sessionStore';
 
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://lifeos-backend-gs37.onrender.com').replace(/\/+$/, '');
+let healthCheckInFlight: Promise<boolean> | null = null;
+let apiReadyUntil = 0;
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: any) {
@@ -13,6 +15,28 @@ let onRevoked: (() => void) | null = null;
 let refreshInFlight: Promise<AppSession> | null = null;
 /** The Gate registers this so a device that was signed out from another phone drops back to the login screen. */
 export const setRevokedHandler = (fn: (() => void) | null) => { onRevoked = fn; };
+
+/** Wake a sleeping host before sending a non-idempotent signup request. */
+export function waitForApiReady(timeoutMs = 90_000): Promise<boolean> {
+  if (Date.now() < apiReadyUntil) return Promise.resolve(true);
+  if (healthCheckInFlight) return healthCheckInFlight;
+  healthCheckInFlight = (async () => {
+    const deadline = Date.now() + timeoutMs;
+    do {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(`${BASE}/health`, { method: 'GET', headers: { Accept: 'application/json' }, signal: controller.signal });
+        if (response.ok) { apiReadyUntil = Date.now() + 60_000; return true; }
+      } catch { /* A sleeping host or a temporary connection failure can recover on the next probe. */ }
+      finally { clearTimeout(timer); }
+      if (Date.now() + 2_500 >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+    } while (Date.now() < deadline);
+    return false;
+  })().finally(() => { healthCheckInFlight = null; });
+  return healthCheckInFlight;
+}
 
 async function send<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> }, token?: string): Promise<T> {
   const d = await deviceInfo();

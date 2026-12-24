@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { z } from 'zod';
 import { Button, ErrorText, Field, Header, Press, Screen, Text } from '../../src/components/ui';
-import { adoptSession, AuthSession, publicApi } from '../../src/lib/api';
+import { adoptSession, AuthSession, publicApi, waitForApiReady } from '../../src/lib/api';
 import { beginOtpFlow } from '../../src/lib/authFlow';
 import { errorMessage } from '../../src/lib/errors';
 import { useLock } from '../../src/lib/lock';
@@ -22,6 +22,9 @@ export default function Register() {
   const { unlock } = useLock();
   const [error, setError] = useState<string | null>(null);
   const [show, setShow] = useState(false);
+  const [waitingForServer, setWaitingForServer] = useState(false);
+
+  useEffect(() => { void waitForApiReady(); }, []);
 
   const schema = useMemo(() => z.object({
     first_name: z.string().trim().min(1, t('auth.errors.name')).max(60),
@@ -37,7 +40,12 @@ export default function Register() {
 
   const onSubmit = handleSubmit(async ({ repeat: _r, ...body }) => {
     setError(null);
+    setWaitingForServer(true);
     try {
+      if (!(await waitForApiReady())) {
+        setError(t('auth.register.serverWakeTimeout'));
+        return;
+      }
       const email = body.email.trim().toLowerCase();
       const res = await publicApi<{ next: string; email: string; session?: AuthSession }>('/register', {
         first_name: body.first_name.trim(),
@@ -56,6 +64,7 @@ export default function Register() {
       beginOtpFlow(res.email || email);
       router.push({ pathname: '/otp', params: { email: res.email || email } });
     } catch (e) { setError(errorMessage(e, t)); }
+    finally { setWaitingForServer(false); }
   });
 
   const toggle = (
@@ -93,6 +102,7 @@ export default function Register() {
       <Controller control={control} name="repeat" render={({ field, fieldState }) => (
         <Field label={t('auth.register.repeatPassword')} secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />)} />
       <ErrorText message={error} />
+      {waitingForServer ? <Text size="xs" muted style={{ textAlign: 'center' }}>{t('auth.register.connecting')}</Text> : null}
       <Button title={t('auth.register.submit')} onPress={onSubmit} loading={formState.isSubmitting} />
       <Text size="xs" muted style={{ textAlign: 'center' }}>{t('auth.register.terms')}</Text>
       <Press onPress={() => router.replace('/login')} className="items-center py-1"><Text muted>{t('auth.haveAccount')} <Text weight="600" color={th.primary}>{t('auth.signIn')}</Text></Text></Press>

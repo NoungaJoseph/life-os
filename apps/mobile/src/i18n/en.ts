@@ -23,7 +23,7 @@ const base = {
     register: {
       title: 'Create your account', subtitle: 'It takes about a minute.', firstName: 'First name', lastName: 'Last name', email: 'Email address', phone: 'Phone number',
       phoneHint: 'Example: 6 71 06 31 70', password: 'Password', repeatPassword: 'Repeat password', passwordHint: 'At least 8 characters, with a letter and a number.',
-      submit: 'Create my account', terms: 'By continuing you accept our terms of use and privacy policy.',
+      submit: 'Create my account', connecting: 'Connecting to the service…', serverWakeTimeout: 'The service is taking too long to start. Check your connection and try again.', terms: 'By continuing you accept our terms of use and privacy policy.',
     },
     login: { title: 'Welcome back', subtitle: 'Sign in with your email address.', identifier: 'Email address', password: 'Password', submit: 'Sign in', forgot: 'Forgot your password?', show: 'Show', hide: 'Hide' },
     otp: { title: 'Check your email', subtitle: 'We sent a 6-digit code to {{email}}. Enter it below.', code: 'Verification code', verify: 'Verify', resend: 'Send a new code', resendIn: 'Send a new code in {{s}}s', sent: 'A new code was sent.', wrongEmail: 'Wrong email? Go back' },

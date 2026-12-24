@@ -29,7 +29,7 @@ const base: Deep<BaseCatalog> = {
     register: {
       title: 'Créez votre compte', subtitle: 'Cela prend environ une minute.', firstName: 'Prénom', lastName: 'Nom', email: 'Adresse e-mail', phone: 'Numéro de téléphone',
       phoneHint: 'Exemple : 6 71 06 31 70', password: 'Mot de passe', repeatPassword: 'Répétez le mot de passe', passwordHint: 'Au moins 8 caractères, avec une lettre et un chiffre.',
-      submit: 'Créer mon compte', terms: "En continuant, vous acceptez nos conditions d'utilisation et notre politique de confidentialité.",
+      submit: 'Créer mon compte', connecting: 'Connexion au service…', serverWakeTimeout: 'Le service met trop de temps à démarrer. Vérifiez votre connexion puis réessayez.', terms: "En continuant, vous acceptez nos conditions d'utilisation et notre politique de confidentialité.",
     },
     login: { title: 'Bon retour', subtitle: 'Connectez-vous avec votre adresse e-mail.', identifier: 'Adresse e-mail', password: 'Mot de passe', submit: 'Se connecter', forgot: 'Mot de passe oublié ?', show: 'Afficher', hide: 'Masquer' },
     otp: { title: 'Vérifiez votre e-mail', subtitle: 'Nous avons envoyé un code à 6 chiffres à {{email}}. Saisissez-le ci-dessous.', code: 'Code de vérification', verify: 'Vérifier', resend: 'Envoyer un nouveau code', resendIn: 'Nouveau code dans {{s}} s', sent: 'Un nouveau code a été envoyé.', wrongEmail: "Mauvais e-mail ? Retour" },
