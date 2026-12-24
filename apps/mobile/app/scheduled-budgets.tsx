@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { MoneyField } from '../src/components/MoneyField';
-import { Button, Card, Chip, EmptyState, ErrorState, ErrorText, Field, Header, Loading, Row, Screen, SectionHeader, Text, success } from '../src/components/ui';
+import { Button, Card, Chip, Dropdown, EmptyState, ErrorState, ErrorText, Field, Header, Loading, Row, Screen, SectionHeader, Text, success } from '../src/components/ui';
+import { TimeField } from '../src/components/TimeField';
 import { formatNumber } from '../src/i18n';
 import { api } from '../src/lib/api';
 import { errorMessage } from '../src/lib/errors';
@@ -42,12 +43,12 @@ export default function ScheduledBudgetsScreen() {
     <SectionHeader title={t('scheduledBudgets.yourBudgets')} action={open?t('common.cancel'):t('scheduledBudgets.create')} onAction={()=>{setOpen(!open);setError(null);}}/>
     {open&&<Card className="gap-3">
       <Field label={t('scheduledBudgets.name')} value={name} onChangeText={setName} placeholder={t('scheduledBudgets.nameExample')}/>
-      <Text size="sm" weight="600">{t('scheduledBudgets.category')}</Text><Row>{CATEGORIES.map(c=><Chip key={c} label={t(`modules.opt.${c}`)} selected={category===c} onPress={()=>setCategory(c)}/>)}</Row>
-      <Text size="sm" weight="600">{t('scheduledBudgets.budgetPeriod')}</Text><Row>{(['daily','weekly','monthly']).map(v=><Chip key={v} label={t(`modules.opt.${v}`)} selected={period===v} onPress={()=>setPeriod(v)}/>)}</Row>
+      <Dropdown label={t('scheduledBudgets.category')} value={category} placeholder={t('scheduledBudgets.category')} options={CATEGORIES.map(value=>({value,label:t(`modules.opt.${value}`)}))} onChange={setCategory}/>
+      <Dropdown label={t('scheduledBudgets.budgetPeriod')} value={period} placeholder={t('scheduledBudgets.budgetPeriod')} options={(['daily','weekly','monthly']).map(value=>({value,label:t(`modules.opt.${value}`)}))} onChange={setPeriod}/>
       <MoneyField label={t('scheduledBudgets.reserve')} value={total} onChangeText={setTotal}/>
-      <Text size="sm" weight="600">{t('scheduledBudgets.releaseFrequency')}</Text><Row>{(['daily','weekly','monthly']).map(v=><Chip key={v} label={t(`modules.opt.${v}`)} selected={cadence===v} onPress={()=>setCadence(v)}/>)}</Row>
+      <Dropdown label={t('scheduledBudgets.releaseFrequency')} value={cadence} placeholder={t('scheduledBudgets.releaseFrequency')} options={(['daily','weekly','monthly']).map(value=>({value,label:t(`modules.opt.${value}`)}))} onChange={setCadence}/>
       <MoneyField label={t('scheduledBudgets.releaseAmount')} value={release} onChangeText={setRelease}/>
-      <Field label={t('scheduledBudgets.time')} value={time} onChangeText={setTime} placeholder="07:00" keyboardType="numbers-and-punctuation"/>
+      <TimeField label={t('scheduledBudgets.time')} value={time} onChange={setTime} required/>
       {cadence !== 'monthly' ? <><Text size="sm" weight="600">{t('scheduledBudgets.days')}</Text><Row>{DAYS.map(d=><Chip key={d} label={t(`scheduledBudgets.day${d}`)} selected={days.includes(d)} onPress={()=>toggleDay(d)}/>)}</Row></> : null}
       <Text size="xs" muted>{t('scheduledBudgets.reserveHint')}</Text><ErrorText message={error}/>
       <Button title={t('scheduledBudgets.save')} loading={create.isPending} onPress={()=>create.mutate()}/>
