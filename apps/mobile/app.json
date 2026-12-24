@@ -36,14 +36,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.noungajoseph.mylifeos",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.noungajoseph.mylifeos",
-      "versionCode": 3,
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#14213D",
