@@ -37,7 +37,7 @@ export const resources: ResourceCfg[] = [
   { path: 'income', table: 'income_records', label: 'Income record', order: [['received_on', false], ['created_at', false]], filters: ['project_id', 'category'], dateCol: 'received_on', required: ['amount'],
     shape: { amount: N, currency: CUR, source: T(120), category: INCOME_CATEGORY, received_on: D, notes: T(1000), project_id: U }, refs: { project_id: 'projects' } },
   { path: 'expenses', table: 'expense_records', label: 'Expense', order: [['spent_on', false], ['created_at', false]], filters: ['category', 'project_id'], dateCol: 'spent_on', required: ['amount'],
-    shape: { amount: N, currency: CUR, category: S(60), description: T(200), spent_on: D, notes: T(1000), project_id: U }, refs: { project_id: 'projects' } },
+    shape: { amount: N, currency: CUR, category: S(60), description: T(200), spent_on: D, notes: T(1000), project_id: U, scheduled_budget_id: U }, refs: { project_id: 'projects', scheduled_budget_id: 'scheduled_budgets' } },
   { path: 'budgets', table: 'budgets', label: 'Budget', order: [['category', true]], filters: ['month'], required: ['category', 'month', 'amount'], upsertOn: ['category', 'month'],
     shape: { category: S(60), month: FIRST_OF_MONTH, amount: N } },
   { path: 'savings-goals', table: 'savings_goals', label: 'Savings goal', order: [['created_at', false]], filters: ['kind'], required: ['name', 'target_amount'],

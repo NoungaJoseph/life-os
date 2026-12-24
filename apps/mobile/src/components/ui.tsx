@@ -54,7 +54,11 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
       kbTopRef.current = e.endCoordinates.screenY ?? null;
       kbHeightRef.current = h;
       setKbHeight(h);
-      setTimeout(() => ensureVisible(focusedRef.current), 80);
+      // Android and iOS finish resizing the scroll viewport at different points
+      // in the keyboard animation. Check again after layout settles so the
+      // focused field is not left underneath the keyboard on slower devices.
+      setTimeout(() => ensureVisible(focusedRef.current), Math.max(100, (e.duration ?? 0) + 50));
+      setTimeout(() => ensureVisible(focusedRef.current), 280);
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
       kbTopRef.current = null;
@@ -92,7 +96,7 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'left', 'right']}
       style={Platform.OS === 'web' ? { maxWidth: '100%', minWidth: 0, width: '100%' } : undefined}>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
         style={Platform.OS === 'web' ? { maxWidth: '100%', minWidth: 0, width: '100%' } : undefined}>{body}</KeyboardAvoidingView>
     </SafeAreaView>
   );

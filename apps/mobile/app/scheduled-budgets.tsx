@@ -20,12 +20,19 @@ export default function ScheduledBudgetsScreen() {
   const [open, setOpen] = useState(false); const [name, setName] = useState(''); const [category, setCategory] = useState('food');
   const [period, setPeriod] = useState('monthly'); const [cadence, setCadence] = useState('daily'); const [total, setTotal] = useState('');
   const [release, setRelease] = useState(''); const [time, setTime] = useState('07:00'); const [days, setDays] = useState<number[]>([1,2,3,4,5]); const [error, setError] = useState<string|null>(null);
+  const [spendingFor, setSpendingFor] = useState<Budget|null>(null); const [spentAmount, setSpentAmount] = useState(''); const [spentDescription, setSpentDescription] = useState('');
   const create = useMutation({ mutationFn: () => {
     const amount = Number(total.replace(/[^\d]/g,'')), releaseAmount = Number(release.replace(/[^\d]/g,''));
     if (!name.trim() || !amount || !releaseAmount || releaseAmount > amount || (cadence !== 'monthly' && !days.length)) throw new Error(t('scheduledBudgets.invalid'));
     return api('/scheduled-budgets', { method:'POST', headers:{ 'Idempotency-Key': moneyKey() }, body:{ name:name.trim(), category, period, release_frequency:cadence, amount, release_amount:releaseAmount, release_time:time, weekdays:days, timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } });
   }, onSuccess:()=>{success(); setOpen(false); setName('');setTotal('');setRelease('');setError(null);void qc.invalidateQueries({queryKey:['scheduled-budgets']});void qc.invalidateQueries({queryKey:['wallet']});}, onError:e=>setError(errorMessage(e,t)) });
   const releaseNow = useMutation({ mutationFn:(id:string)=>api(`/scheduled-budgets/${id}/release-now`,{method:'POST',body:{}}), onSuccess:()=>{void qc.invalidateQueries({queryKey:['scheduled-budgets']});void qc.invalidateQueries({queryKey:['wallet']});}, onError:e=>setError(errorMessage(e,t)) });
+  const recordExpense = useMutation({ mutationFn:()=>{
+    const amount=Number(spentAmount.replace(/[^\d]/g,''));
+    if(!spendingFor||!amount)throw new Error(t('scheduledBudgets.invalidExpense'));
+    const spentOn=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    return api('/expenses',{method:'POST',body:{amount,currency:'XAF',category:spendingFor.category,description:spentDescription.trim()||spendingFor.name,spent_on:spentOn,scheduled_budget_id:spendingFor.id}});
+  },onSuccess:()=>{success();setSpendingFor(null);setSpentAmount('');setSpentDescription('');setError(null);void qc.invalidateQueries({queryKey:['finance']});void qc.invalidateQueries({queryKey:['module','expenses']});},onError:e=>setError(errorMessage(e,t))});
   if(query.isLoading)return <Loading/>;
   if(query.error||!query.data)return <Screen><Header title={t('scheduledBudgets.title')} back/><ErrorState message={errorMessage(query.error,t)} onRetry={()=>void query.refetch()}/></Screen>;
   const toggleDay=(day:number)=>setDays((prev)=>prev.includes(day)?prev.filter((d)=>d!==day):[...prev,day]);
@@ -50,7 +57,16 @@ export default function ScheduledBudgetsScreen() {
       <Text size="sm" muted>{formatNumber(b.release_amount)} FCFA · {t(`modules.opt.${b.release_frequency}`)} · {b.release_time.slice(0,5)}</Text>
       <Text size="xs" muted>{t('scheduledBudgets.totalReserved',{amount:formatNumber(b.amount),period:t(`modules.opt.${b.period}`)})}</Text>
       <Button title={t('scheduledBudgets.releaseNow')} variant="ghost" loading={releaseNow.isPending&&releaseNow.variables===b.id} onPress={()=>releaseNow.mutate(b.id)}/>
+      <Button title={t('scheduledBudgets.recordSpending')} variant="ghost" onPress={()=>{setSpendingFor(b);setSpentAmount('');setSpentDescription('');setError(null);}}/>
     </Card>)}
+    {spendingFor?<Card className="gap-3">
+      <Text weight="700">{t('scheduledBudgets.recordFor',{name:spendingFor.name})}</Text>
+      <MoneyField label={t('scheduledBudgets.spentAmount')} value={spentAmount} onChangeText={setSpentAmount}/>
+      <Field label={t('scheduledBudgets.description')} value={spentDescription} onChangeText={setSpentDescription} placeholder={spendingFor.name}/>
+      <ErrorText message={error}/>
+      <Button title={t('scheduledBudgets.saveExpense')} loading={recordExpense.isPending} onPress={()=>recordExpense.mutate()}/>
+      <Button title={t('common.cancel')} variant="ghost" onPress={()=>{setSpendingFor(null);setError(null);}}/>
+    </Card>:null}
     <ErrorText message={error}/>
   </Screen>;
 }

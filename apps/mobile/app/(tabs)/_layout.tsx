@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, tap } from '../../src/components/ui';
 import { fonts, radius, shadowLift, spacing } from '../../src/theme/tokens';
@@ -38,6 +38,13 @@ export default function AppLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  React.useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const renderTabScreen = (d: TabDef) => (
     <Tabs.Screen key={d.name} name={d.name} options={{
@@ -67,7 +74,7 @@ export default function AppLayout() {
         tabBarItemStyle: { minWidth: 0, paddingHorizontal: 0 },
         tabBarStyle: {
           position: 'absolute', left: 8, right: 8, bottom: Math.max(insets.bottom, 8), height: 66, borderRadius: 14,
-          backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 7, paddingBottom: 7, ...shadowLift,
+          backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 7, paddingBottom: 7, display: keyboardVisible ? 'none' : 'flex', ...shadowLift,
         },
       }}>
         {renderTabScreen(TAB_DEFS[0])}
@@ -78,7 +85,7 @@ export default function AppLayout() {
       </Tabs>
 
       <Pressable accessibilityRole="button" accessibilityLabel={tr('tabs.quickActions')} onPress={() => { tap(); setOpen(true); }}
-        style={[styles.fab, shadowLift, { bottom: Math.max(insets.bottom, 10) + 4 + 68 + 14 }]}>
+        style={[styles.fab, shadowLift, { bottom: Math.max(insets.bottom, 10) + 4 + 68 + 14, display: keyboardVisible ? 'none' : 'flex' }]}>
         <View style={[styles.fabInner, { backgroundColor: t.primaryDark }]}>
           <Ionicons name="add" size={28} color="#F7F5ED" />
         </View>
