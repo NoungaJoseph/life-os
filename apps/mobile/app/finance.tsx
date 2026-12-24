@@ -81,6 +81,7 @@ export default function Finance() {
         <Chip label={t('finance.addIncome')} selected={false} onPress={() => router.push('/module/income')} />
         <Chip label={t('finance.addExpense')} selected={false} onPress={() => router.push('/module/expenses')} />
         <Chip label={t('finance.budgets')} selected={false} onPress={() => router.push('/module/budgets')} />
+        <Chip label={t('scheduledBudgets.title')} selected={false} onPress={() => router.push('/scheduled-budgets')} />
         <Chip label={t('finance.savingsGoals')} selected={false} onPress={() => router.push('/module/savings-goals')} />
       </Row>
 

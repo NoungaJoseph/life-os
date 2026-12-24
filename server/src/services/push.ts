@@ -139,9 +139,40 @@ export async function dispatchCalendarEventReminders(now = new Date()): Promise<
   return sent;
 }
 
+/** Releases scheduled budget allowances once per local date, after their chosen local time. */
+export async function dispatchScheduledBudgets(now = new Date()): Promise<number> {
+  const { data: budgets, error } = await adminClient.from('scheduled_budgets').select('id,period,period_started_on,release_frequency,release_time,weekdays,timezone').eq('active', true);
+  if (error) { if (error.code !== 'PGRST205' && error.code !== '42P01') logger.error({ code: error.code }, 'scheduled budget query failed'); return 0; }
+  let released = 0;
+  for (const b of budgets ?? []) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: b.timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+      const part = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+      const date = `${part('year')}-${part('month')}-${part('day')}`;
+      const localTime = `${part('hour')}:${part('minute')}`;
+      const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+      const weekdays = (b.weekdays ?? []) as number[];
+      const periodStart = b.period === 'monthly' ? `${date.slice(0,7)}-01` : b.period === 'weekly' ? new Date(Date.parse(`${date}T12:00:00Z`) - ((weekday + 6) % 7) * 86_400_000).toISOString().slice(0,10) : date;
+      if (periodStart > b.period_started_on) {
+        const { data: rolledOver, error: rolloverError } = await adminClient.rpc('rollover_scheduled_budget', { p_budget: b.id, p_period_start: periodStart });
+        if (rolloverError) logger.error({ budgetId: b.id, code: rolloverError.code }, 'scheduled budget rollover failed');
+        if (rolloverError || !rolledOver) continue;
+      }
+      if (localTime < String(b.release_time).slice(0, 5)) continue;
+      if (b.release_frequency === 'daily' && !weekdays.includes(weekday)) continue;
+      if (b.release_frequency === 'weekly' && !weekdays.includes(weekday)) continue;
+      if (b.release_frequency === 'monthly' && Number(date.slice(8, 10)) !== 1) continue;
+      const { data, error: releaseError } = await adminClient.rpc('release_scheduled_budget', { p_budget: b.id, p_release_on: date });
+      if (releaseError) logger.error({ budgetId: b.id, code: releaseError.code }, 'scheduled budget release failed');
+      else if (data) released++;
+    } catch (e) { logger.error({ budgetId: b.id, error: e }, 'scheduled budget release failed'); }
+  }
+  return released;
+}
+
 export function startScheduler() {
   const t = setInterval(() => {
-    Promise.all([dispatchDueReminders(), dispatchGroupSavings(), dispatchCalendarEventReminders()]).catch(() =>
+    Promise.all([dispatchDueReminders(), dispatchGroupSavings(), dispatchCalendarEventReminders(), dispatchScheduledBudgets()]).catch(() =>
       logger.error('scheduler tick failed'),
     );
   }, 60_000);

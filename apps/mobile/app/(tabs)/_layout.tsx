@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, tap } from '../../src/components/ui';
 import { fonts, radius, shadowLift, spacing } from '../../src/theme/tokens';
@@ -42,6 +42,12 @@ export default function AppLayout() {
   const renderTabScreen = (d: TabDef) => (
     <Tabs.Screen key={d.name} name={d.name} options={{
       title: tr(d.title),
+      tabBarLabel: ({ color }) => (
+        <NativeText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} allowFontScaling={false}
+          style={{ color, fontFamily: fonts.semibold, fontSize: 9.5, letterSpacing: 0, textAlign: 'center', width: '100%' }}>
+          {tr(d.title)}
+        </NativeText>
+      ),
       tabBarIcon: ({ color, focused }) => (
         <View className="items-center">
           <Ionicons name={(focused ? d.icon : `${d.icon}-outline`) as keyof typeof Ionicons.glyphMap} color={color as string} size={23} />
@@ -57,9 +63,10 @@ export default function AppLayout() {
         headerShown: false,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.textSecondary,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10.5, letterSpacing: 0.2 },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 9.5, letterSpacing: 0 },
+        tabBarItemStyle: { minWidth: 0, paddingHorizontal: 0 },
         tabBarStyle: {
-          position: 'absolute', left: 12, right: 12, bottom: Math.max(insets.bottom, 8), height: 64, borderRadius: 14,
+          position: 'absolute', left: 8, right: 8, bottom: Math.max(insets.bottom, 8), height: 66, borderRadius: 14,
           backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 7, paddingBottom: 7, ...shadowLift,
         },
       }}>

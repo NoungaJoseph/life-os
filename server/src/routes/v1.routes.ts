@@ -27,6 +27,7 @@ import { savingsRouter } from './savings.routes';
 import { familySavingsRouter } from './family-savings.routes';
 import { transformationRouter } from './transformation.routes';
 import { reportsRouter } from './reports.routes';
+import { scheduledBudgetsRouter } from './scheduled-budgets.routes';
 
 export const v1Router = Router();
 
@@ -37,6 +38,7 @@ v1Router.use(walletRouter);
 v1Router.use(groupsRouter);
 v1Router.use(savingsRouter);
 v1Router.use(familySavingsRouter);
+v1Router.use(scheduledBudgetsRouter);
 v1Router.use(transformationRouter);
 
 // Profile

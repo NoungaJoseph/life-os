@@ -14,6 +14,7 @@ export default function InsuranceScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['personal-savings'], queryFn: () => api<SavingsOverview>('/savings') });
+  const transactions = useQuery({ queryKey: ['wallet', 'transactions'], queryFn: () => api<{ kind: string; amount: number; goal_id?: string }[]>('/wallet/transactions?page=1&pageSize=200') });
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [monthly, setMonthly] = useState('');
@@ -26,6 +27,7 @@ export default function InsuranceScreen() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['personal-savings'] });
     void qc.invalidateQueries({ queryKey: ['wallet'] });
+    void qc.invalidateQueries({ queryKey: ['wallet', 'transactions'] });
   };
   const create = useMutation({
     mutationFn: () => {
@@ -69,6 +71,10 @@ export default function InsuranceScreen() {
         <Text weight="700">{fund.name}</Text>
         <Text size="xl" weight="700">{formatNumber(fund.balance)} FCFA</Text>
         <Text size="sm" muted>{t('insurance.monthlyPlan', { amount: formatNumber(fund.contribution_amount) })}</Text>
+        <View className="gap-1 rounded-xl bg-surface-alt p-3">
+          <Text size="sm" muted>{t('insurance.contributedTotal', { amount: formatNumber((transactions.data ?? []).filter((tx) => tx.kind === 'savings_allocate' && tx.goal_id === fund.id).reduce((sum, tx) => sum + Number(tx.amount), 0)) })}</Text>
+          <Text size="sm" muted>{t('insurance.usedTotal', { amount: formatNumber((transactions.data ?? []).filter((tx) => tx.kind === 'savings_release' && tx.goal_id === fund.id).reduce((sum, tx) => sum + Number(tx.amount), 0)) })}</Text>
+        </View>
         <Text size="xs" muted>{t('insurance.availableHint')}</Text>
         <View className="flex-row gap-2">
           <View className="flex-1"><Button title={t('insurance.addMoney')} variant="ghost" onPress={() => { setSelected(fund.id); setAction('contribute'); setError(null); }} /></View>
