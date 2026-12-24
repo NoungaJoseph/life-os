@@ -1,6 +1,21 @@
 export const CAMEROON_PREFIX = '237';
 export const CAMEROON_LOCAL_LENGTH = 9;
 
+/** Mirrors the API's E.164 phone validation, including Cameroon local-number normalization. */
+export function isValidPhoneNumber(input: string): boolean {
+  const raw = input.trim().replace(/[\s().-]/g, '');
+  if (!raw) return false;
+  let digits = raw.startsWith('+') ? raw.slice(1) : raw.startsWith('00') ? raw.slice(2) : raw;
+  if (!/^\d+$/.test(digits)) return false;
+  if (!raw.startsWith('+') && !raw.startsWith('00')) {
+    digits = digits.startsWith(CAMEROON_PREFIX) && digits.length > CAMEROON_LOCAL_LENGTH
+      ? digits
+      : CAMEROON_PREFIX + digits.replace(/^0+/, '');
+  }
+  if (digits.startsWith(CAMEROON_PREFIX) && digits.length !== 12) return false;
+  return digits.length >= 8 && digits.length <= 15;
+}
+
 export function sanitizeCameroonLocal(raw: string): string {
   let digits = raw.replace(/\D/g, '');
   if (digits.startsWith('00237')) {

@@ -3,15 +3,16 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { z } from 'zod';
 import { Button, ErrorText, Field, Header, Press, Screen, Text } from '../../src/components/ui';
-import { adoptSession, AuthSession, publicApi, waitForApiReady } from '../../src/lib/api';
+import { adoptSession, ApiError, AuthSession, publicApi, waitForApiReady } from '../../src/lib/api';
 import { beginOtpFlow } from '../../src/lib/authFlow';
 import { errorMessage } from '../../src/lib/errors';
 import { useLock } from '../../src/lib/lock';
+import { isValidPhoneNumber } from '../../src/lib/phoneInput';
 import { useTheme } from '../../src/theme/useTheme';
 
 export default function Register() {
@@ -30,13 +31,18 @@ export default function Register() {
     first_name: z.string().trim().min(1, t('auth.errors.name')).max(60),
     last_name: z.string().trim().min(1, t('auth.errors.name')).max(60),
     email: z.string().trim().email(t('auth.errors.email')),
-    phone: z.string().trim().refine((v) => v.replace(/\D/g, '').length >= 8, t('auth.errors.phone')),
+    phone: z.string().trim().refine(isValidPhoneNumber, t('auth.errors.phone')),
     password: z.string().min(8, t('auth.errors.passwordShort')).regex(/[A-Za-z]/, t('auth.errors.passwordWeak')).regex(/\d/, t('auth.errors.passwordWeak')),
     repeat: z.string(),
   }).refine((d) => d.password === d.repeat, { path: ['repeat'], message: t('auth.errors.passwordMatch') }), [t]);
   type Form = z.infer<typeof schema>;
 
-  const { control, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { first_name: '', last_name: '', email: '', phone: '', password: '', repeat: '' } });
+  const { control, handleSubmit, formState, setError: setFieldError } = useForm<Form>({
+    resolver: zodResolver(schema), mode: 'onTouched', reValidateMode: 'onChange',
+    defaultValues: { first_name: '', last_name: '', email: '', phone: '', password: '', repeat: '' },
+  });
+  const passwordValue = useWatch({ control, name: 'password' }) ?? '';
+  const passwordMeetsStandards = passwordValue.length >= 8 && /[A-Za-z]/.test(passwordValue) && /\d/.test(passwordValue);
 
   const onSubmit = handleSubmit(async ({ repeat: _r, ...body }) => {
     setError(null);
@@ -63,7 +69,13 @@ export default function Register() {
       }
       beginOtpFlow(res.email || email);
       router.push({ pathname: '/otp', params: { email: res.email || email } });
-    } catch (e) { setError(errorMessage(e, t)); }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'PHONE_IN_USE') {
+        setFieldError('phone', { type: 'server', message: t('auth.errors.phoneInUse') });
+      } else if (e instanceof ApiError && e.code === 'REGISTER_FAILED') {
+        setFieldError('email', { type: 'server', message: t('auth.errors.emailInUse') });
+      } else setError(errorMessage(e, t));
+    }
     finally { setWaitingForServer(false); }
   });
 
@@ -98,7 +110,10 @@ export default function Register() {
       <Controller control={control} name="phone" render={({ field, fieldState }) => (
         <Field label={t('auth.register.phone')} hint={t('auth.register.phoneHint')} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />)} />
       <Controller control={control} name="password" render={({ field, fieldState }) => (
-        <Field label={t('auth.register.password')} hint={t('auth.register.passwordHint')} secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" right={toggle} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />)} />
+        <View className="gap-1">
+          <Field label={t('auth.register.password')} secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" right={toggle} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />
+          <Text size="xs" color={passwordMeetsStandards ? th.success : th.error}>{passwordMeetsStandards ? t('auth.register.passwordGood') : t('auth.register.passwordHint')}</Text>
+        </View>)} />
       <Controller control={control} name="repeat" render={({ field, fieldState }) => (
         <Field label={t('auth.register.repeatPassword')} secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} />)} />
       <ErrorText message={error} />

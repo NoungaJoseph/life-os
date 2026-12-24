@@ -22,7 +22,7 @@ const base = {
     createAccount: 'Create account', signIn: 'Sign in', haveAccount: 'Already have an account?', noAccount: 'New here?',
     register: {
       title: 'Create your account', subtitle: 'It takes about a minute.', firstName: 'First name', lastName: 'Last name', email: 'Email address', phone: 'Phone number',
-      phoneHint: 'Example: 6 71 06 31 70', password: 'Password', repeatPassword: 'Repeat password', passwordHint: 'At least 8 characters, with a letter and a number.',
+      phoneHint: 'Example: 6 71 06 31 70', password: 'Password', repeatPassword: 'Repeat password', passwordHint: 'Use at least 8 characters, including a letter and a number.', passwordGood: 'Password meets the requirements.',
       submit: 'Create my account', connecting: 'Connecting to the service…', serverWakeTimeout: 'The service is taking too long to start. Check your connection and try again.', terms: 'By continuing you accept our terms of use and privacy policy.',
     },
     login: { title: 'Welcome back', subtitle: 'Sign in with your email address.', identifier: 'Email address', password: 'Password', submit: 'Sign in', forgot: 'Forgot your password?', show: 'Show', hide: 'Hide' },
