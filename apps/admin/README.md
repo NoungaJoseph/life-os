@@ -19,6 +19,6 @@ The Render server exposes protected admin routes under `/api/v1/admin`. Requests
 - `PATCH /api/v1/admin/users/:id/status` with `{ "status": "active" | "suspended" }`
 - `GET /api/v1/admin/audit?limit=50`
 
-The overview includes successful deposit and withdrawal totals, a 14-day volume breakdown, and fee income calculated at 0.5% per completed payment.
+The overview includes successful deposit and withdrawal totals, a 14-day volume breakdown, recorded fees from completed payment metadata, and a separate estimate at the requested 0.5% rate.
 
 Deploy the server changes to Render before using these routes; the local portal proxies through to the deployed API.

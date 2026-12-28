@@ -40,30 +40,35 @@ adminRouter.get('/overview', asyncHandler(async (_req, res) => {
     if (error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load admin overview.');
     return [table, count ?? 0] as const;
   })), completedPayments()]);
-  const daily = new Map<string, { deposits: number; withdrawals: number; fee_income: number; deposit_count: number; withdrawal_count: number }>();
+  const daily = new Map<string, { deposits: number; withdrawals: number; fee_income: number; fee_income_at_rate: number; deposit_count: number; withdrawal_count: number }>();
   for (let offset = 13; offset >= 0; offset -= 1) {
     const date = new Date(); date.setUTCHours(0, 0, 0, 0); date.setUTCDate(date.getUTCDate() - offset);
-    daily.set(date.toISOString().slice(0, 10), { deposits: 0, withdrawals: 0, fee_income: 0, deposit_count: 0, withdrawal_count: 0 });
+    daily.set(date.toISOString().slice(0, 10), { deposits: 0, withdrawals: 0, fee_income: 0, fee_income_at_rate: 0, deposit_count: 0, withdrawal_count: 0 });
   }
-  let totalDeposits = 0; let totalWithdrawals = 0; let feeIncome = 0;
+  let totalDeposits = 0; let totalWithdrawals = 0; let feeIncome = 0; let feeIncomeAtRate = 0; let paymentsWithoutRecordedFee = 0;
   for (const payment of payments) {
     const amount = Number(payment.amount) || 0;
-    const feeAmount = Math.ceil(amount * dashboardFeePercent / 100);
+    const estimatedFee = Math.ceil(amount * dashboardFeePercent / 100);
+    const savedFee = Number(payment.metadata?.fee_amount);
+    const hasRecordedFee = payment.metadata?.fee_amount !== undefined && payment.metadata?.fee_amount !== null && Number.isFinite(savedFee) && savedFee >= 0;
+    const recordedFee = hasRecordedFee ? savedFee : 0;
+    if (!hasRecordedFee) paymentsWithoutRecordedFee += 1;
     if (payment.direction === 'deposit') totalDeposits += amount;
     if (payment.direction === 'withdrawal') totalWithdrawals += amount;
-    feeIncome += feeAmount;
+    feeIncome += recordedFee; feeIncomeAtRate += estimatedFee;
     const day = daily.get((payment.completed_at ?? payment.created_at).slice(0, 10));
     if (!day) continue;
     if (payment.direction === 'deposit') { day.deposits += amount; day.deposit_count += 1; }
     if (payment.direction === 'withdrawal') { day.withdrawals += amount; day.withdrawal_count += 1; }
-    day.fee_income += feeAmount;
+    day.fee_income += recordedFee; day.fee_income_at_rate += estimatedFee;
   }
   const { count: totalUsers, error: usersError } = await adminClient.from('profiles').select('id', { count: 'exact', head: true });
   if (usersError) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load the user total.');
   ok(res, {
     counts: Object.fromEntries(counts), total_users: totalUsers ?? 0,
     total_deposits: totalDeposits, total_withdrawals: totalWithdrawals,
-    fee_income: feeIncome, fee_percent: dashboardFeePercent,
+    fee_income: feeIncome, fee_income_at_rate: feeIncomeAtRate,
+    fee_percent: dashboardFeePercent, payments_without_recorded_fee: paymentsWithoutRecordedFee,
     daily: [...daily.entries()].map(([date, values]) => ({ date, ...values })),
     checked_at: new Date().toISOString(),
   });
@@ -88,7 +93,7 @@ adminRouter.get('/users', asyncHandler(async (req, res) => {
       const profileMap = new Map((profiles.data ?? []).map((profile) => [profile.id, profile]));
       const matching = data.users.filter((user) => {
         const profile = profileMap.get(user.id);
-        return `${user.email ?? ''} ${profile?.display_name ?? ''} ${profile?.first_name ?? ''} ${profile?.last_name ?? ''}`.toLowerCase().includes(search);
+        return Boolean(profile) && `${user.email ?? ''} ${profile?.display_name ?? ''} ${profile?.first_name ?? ''} ${profile?.last_name ?? ''}`.toLowerCase().includes(search);
       });
       authUsers.push(...matching);
       if (data.users.length < batchSize) break;
@@ -96,10 +101,24 @@ adminRouter.get('/users', asyncHandler(async (req, res) => {
     total = authUsers.length;
     authUsers = authUsers.slice((page - 1) * perPage, page * perPage);
   } else {
-    const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
-    if (error) throw new AppError(502, 'ADMIN_AUTH_UNAVAILABLE', 'Could not load user accounts from the auth service.');
-    authUsers = data.users;
-    total = data.total;
+    const from = (page - 1) * perPage;
+    const { data: memberProfiles, count, error } = await adminClient.from('profiles')
+      .select('id,display_name,first_name,last_name,created_at', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, from + perPage - 1);
+    if (error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load user profiles.');
+    const userResults = await Promise.all((memberProfiles ?? []).map((profile) => adminClient.auth.admin.getUserById(profile.id)));
+    if (userResults.some((result) => result.error)) throw new AppError(502, 'ADMIN_AUTH_UNAVAILABLE', 'Could not load user accounts from the auth service.');
+    const users = userResults.flatMap((result, index) => result.data.user ? [{
+      id: result.data.user.id,
+      email: result.data.user.email ?? null,
+      created_at: result.data.user.created_at,
+      last_sign_in_at: result.data.user.last_sign_in_at ?? null,
+      suspended: Boolean(result.data.user.banned_until && new Date(result.data.user.banned_until).getTime() > Date.now()),
+      profile: memberProfiles?.[index] ?? null,
+    }] : []);
+    ok(res, { users, page, perPage, total: count ?? 0, last_page: Math.max(1, Math.ceil((count ?? 0) / perPage)) });
+    return;
   }
   const userIds = authUsers.map((user) => user.id);
   const profiles = userIds.length

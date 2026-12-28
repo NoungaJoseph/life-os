@@ -1,7 +1,9 @@
 (() => {
   const tokenKey = 'mylifeos-admin-token';
+  const emailKey = 'mylifeos-admin-email';
   const $ = (id) => document.getElementById(id);
   const login = $('login'); const consoleView = $('console'); const signout = $('signout'); const loginForm = $('login-form');
+  const appFrame = $('app-frame');
   const userDialog = $('user-dialog'); let historyPage = 0; let historyUserId = '';
   let currentUserPage = 1; let lastUserPage = 1; let activeUserSearch = '';
 
@@ -19,8 +21,13 @@
     return payload.data;
   }
   function logout() {
-    localStorage.removeItem(tokenKey); login.classList.remove('hidden'); consoleView.classList.add('hidden'); signout.classList.add('hidden');
+    localStorage.removeItem(tokenKey); localStorage.removeItem(emailKey); login.classList.remove('hidden'); consoleView.classList.add('hidden'); signout.classList.add('hidden');
+    appFrame.classList.remove('is-authenticated', 'is-sidebar-open'); $('sidebar-toggle').setAttribute('aria-expanded', 'false');
     if (userDialog.open) userDialog.close();
+  }
+  function setSidebarUser(email) {
+    const value = email || 'Signed in'; $('sidebar-email').textContent = value;
+    $('sidebar-avatar').textContent = (email?.trim()[0] || 'A').toUpperCase();
   }
   const safeText = (value) => { const node = document.createElement('span'); node.textContent = value ?? ''; return node.innerHTML; };
   const dateTime = (value) => value ? new Date(value).toLocaleString() : '—';
@@ -34,7 +41,8 @@
 
   async function signIn(email, password) {
     const data = await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-    localStorage.setItem(tokenKey, data.access_token); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); await load();
+    localStorage.setItem(tokenKey, data.access_token); localStorage.setItem(emailKey, data.email); setSidebarUser(data.email);
+    appFrame.classList.add('is-authenticated'); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); await load();
   }
   async function loadUsers(term = activeUserSearch, page = currentUserPage) {
     activeUserSearch = term; currentUserPage = page;
@@ -71,6 +79,8 @@
       $('stat-deposits').textContent = number(overview.total_deposits);
       $('stat-withdrawals').textContent = number(overview.total_withdrawals);
       $('stat-fees').textContent = number(overview.fee_income);
+      const missingFeeRows = Number(overview.payments_without_recorded_fee) || 0;
+      $('stat-fee-projection').textContent = `0.5% estimate: ${money(overview.fee_income_at_rate)}${missingFeeRows ? ` · ${missingFeeRows} payment without a saved fee` : ''}`;
       renderDaily(overview.daily);
     } else showNotice(overviewResult.reason.message, true);
     if (auditResult.status === 'fulfilled') {
@@ -157,6 +167,21 @@
     try { await request(`/api/admin/users/${button.dataset.user}/status`, { method: 'PATCH', body: JSON.stringify({ status: suspended ? 'active' : 'suspended' }) }); await loadUsers(activeUserSearch, currentUserPage); }
     catch (error) { showNotice(error.message, true); button.disabled = false; }
   });
+  $('sidebar-toggle').addEventListener('click', () => {
+    const open = !appFrame.classList.contains('is-sidebar-open'); appFrame.classList.toggle('is-sidebar-open', open);
+    $('sidebar-toggle').setAttribute('aria-expanded', String(open)); $('sidebar-toggle').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  });
+  $('sidebar-backdrop').addEventListener('click', () => {
+    appFrame.classList.remove('is-sidebar-open'); $('sidebar-toggle').setAttribute('aria-expanded', 'false'); $('sidebar-toggle').setAttribute('aria-label', 'Open navigation');
+  });
+  document.querySelectorAll('.side-link[data-scroll]').forEach((link) => link.addEventListener('click', () => {
+    document.querySelectorAll('.side-link').forEach((item) => item.classList.remove('is-active'));
+    link.classList.add('is-active'); $(link.dataset.scroll).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    appFrame.classList.remove('is-sidebar-open'); $('sidebar-toggle').setAttribute('aria-expanded', 'false'); $('sidebar-toggle').setAttribute('aria-label', 'Open navigation');
+  }));
   void request('/api/admin/bootstrap/status').then((status) => { if (status.available) $('show-bootstrap').classList.remove('hidden'); }).catch(() => { $('show-bootstrap').classList.add('hidden'); });
-  if (localStorage.getItem(tokenKey)) { login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); void load(); }
+  if (localStorage.getItem(tokenKey)) {
+    appFrame.classList.add('is-authenticated'); setSidebarUser(localStorage.getItem(emailKey));
+    login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); void load();
+  }
 })();
