@@ -50,6 +50,7 @@ export const savingsEn = {
     groups: 'Save with others',
     regularGroups: 'Regular savings groups',
     familyGroups: 'Family emergency funds',
+    deleteTitle: 'Delete money goal', deleteConfirm: 'Delete “{{name}}”? You can delete it only before adding any money.', deleteAction: 'Delete goal', deleteFailed: 'Could not delete this goal.', startedDeleteBlocked: 'This goal already has money activity, so it cannot be deleted.',
   },
   insurance: {
     title: 'My insurance', subtitle: 'Your personal, withdrawable safety fund', total: 'Insurance money saved',
@@ -125,6 +126,7 @@ export const savingsFr: typeof savingsEn = {
     groups: 'Épargner ensemble',
     regularGroups: 'Groupes d’épargne classiques',
     familyGroups: 'Fonds d’urgence familiaux',
+    deleteTitle: 'Supprimer l’objectif d’épargne', deleteConfirm: 'Supprimer « {{name}} » ? Vous pouvez le supprimer uniquement avant tout versement.', deleteAction: 'Supprimer l’objectif', deleteFailed: 'Impossible de supprimer cet objectif.', startedDeleteBlocked: 'Cet objectif a déjà des mouvements d’argent et ne peut pas être supprimé.',
   },
   insurance: {
     title: 'Mon assurance', subtitle: 'Votre fonds personnel disponible à tout moment', total: 'Épargne assurance',

@@ -44,6 +44,7 @@ export const tabsEn = {
     balance: 'Life balance', balanceNote: 'Based on what you completed in the last 14 days.', allTasks: 'All tasks', goalsButton: 'Goals',
     lifeFollowUp: 'Life areas check-in', waterFollowUp: 'Water today: {{amount}} / {{target}} ml',
     featuredGoal: 'FEATURED GOAL', viewGoal: 'View goal', goalTarget: '{{pct}}% complete', completeLabel: 'COMPLETE', tasksOpen: 'TASKS OPEN', todayAtAGlance: '{{count}} of {{total}} habits done', todoSummary: '{{count}} open', eventsRow: 'Upcoming events', eventsHint: 'Open your planner', moneyRow: 'Money', moneyHint: 'View your finances', progressNote: 'YOUR MOMENTUM', progressHeadline: '{{pct}}% momentum', progressCaption: '{{done}}/{{due}} habits done · {{tasks}} tasks open',
+    habitsToday: 'HABITS TODAY', foodToday: 'FOOD BREAKDOWN', waterToday: 'WATER TODAY', activity: 'MOVEMENT', openBreakdown: 'View breakdown', missingHabits: '{{count}} habits still open', allHabitsDone: 'All today’s habits are done.', noHabitsScheduled: 'No habits scheduled today.', habitRateShort: '{{pct}}% over 30 days', workoutsThisWeek: 'workouts this week', workoutToday: '{{count}} completed today', mealsLogged: '{{count}} meals logged', waterProgress: '{{amount}} / {{target}} ml', workoutProgress: '{{done}} of {{target}} workouts this week',
     intentions: [
       'Small steps, taken daily, build a life.', 'Do the next right thing.', 'Consistency beats intensity.', 'Today is a chance to keep a promise to yourself.',
       'Start where you are. Use what you have.', 'Progress, not perfection.', 'Protect your focus; it is your most valuable asset.',
@@ -74,7 +75,7 @@ export const tabsEn = {
       twoDaysTitle: 'Upcoming in 2 days', twoDaysBody: 'Reminder: “{{title}}” is in 2 days.',
       oneDayTitle: 'Event tomorrow', oneDayBody: 'Reminder: “{{title}}” is tomorrow.',
     },
-    habits: 'Habits', newHabit: 'New habit', noHabitsTitle: 'No habits today', noHabitsBody: 'Create a habit to build a routine.',
+    habits: 'Habits', newHabit: 'New habit', removeHabit: 'Remove habit', removeHabitTitle: 'Remove this habit?', removeHabitConfirm: '“{{name}}” will be removed from your active habits.', noHabitsTitle: 'No habits today', noHabitsBody: 'Create a habit to build a routine.',
   },
   areas: {
     title: 'Life areas', subtitle: 'Five pillars, ten areas, one balanced life', loadError: 'Could not load your life areas.',
@@ -198,6 +199,7 @@ export const tabsFr: typeof tabsEn = {
     balance: 'Équilibre de vie', balanceNote: 'Basé sur ce que vous avez accompli ces 14 derniers jours.', allTasks: 'Toutes les tâches', goalsButton: 'Objectifs',
     lifeFollowUp: 'Suivi de vos domaines de vie', waterFollowUp: 'Eau aujourd’hui : {{amount}} / {{target}} ml',
     featuredGoal: 'OBJECTIF À LA UNE', viewGoal: 'Voir l’objectif', goalTarget: '{{pct}} % accompli', completeLabel: 'TERMINÉ', tasksOpen: 'TÂCHES OUVERTES', todayAtAGlance: '{{count}} sur {{total}} habitudes faites', todoSummary: '{{count}} ouvertes', eventsRow: 'Événements à venir', eventsHint: 'Ouvrir le planning', moneyRow: 'Finances', moneyHint: 'Voir vos finances', progressNote: 'VOTRE ÉLAN', progressHeadline: '{{pct}} % d’élan', progressCaption: '{{done}}/{{due}} habitudes faites · {{tasks}} tâches ouvertes',
+    habitsToday: 'HABITUDES DU JOUR', foodToday: 'ALIMENTATION', waterToday: 'EAU DU JOUR', activity: 'ACTIVITÉ', openBreakdown: 'Voir le détail', missingHabits: '{{count}} habitudes encore ouvertes', allHabitsDone: 'Toutes les habitudes du jour sont faites.', noHabitsScheduled: 'Aucune habitude prévue aujourd’hui.', habitRateShort: '{{pct}} % sur 30 jours', workoutsThisWeek: 'séances cette semaine', workoutToday: '{{count}} terminée(s) aujourd’hui', mealsLogged: '{{count}} repas notés', waterProgress: '{{amount}} / {{target}} ml', workoutProgress: '{{done}} séances sur {{target}} cette semaine',
     intentions: [
       'De petits pas, faits chaque jour, construisent une vie.', 'Fais la prochaine bonne chose.', 'La constance l’emporte sur l’intensité.', "Aujourd'hui est l'occasion de tenir une promesse faite à vous-même.",
       'Partez de là où vous êtes. Utilisez ce que vous avez.', 'Le progrès, pas la perfection.', 'Protégez votre concentration : c’est votre atout le plus précieux.',
@@ -226,7 +228,7 @@ export const tabsFr: typeof tabsEn = {
       twoDaysTitle: 'Dans 2 jours', twoDaysBody: 'Rappel : « {{title}} » a lieu dans 2 jours.',
       oneDayTitle: 'Événement demain', oneDayBody: 'Rappel : « {{title}} » est prévu demain.',
     },
-    habits: 'Habitudes', newHabit: 'Nouvelle habitude', noHabitsTitle: "Aucune habitude aujourd'hui", noHabitsBody: 'Créez une habitude pour bâtir une routine.',
+    habits: 'Habitudes', newHabit: 'Nouvelle habitude', removeHabit: 'Supprimer l’habitude', removeHabitTitle: 'Supprimer cette habitude ?', removeHabitConfirm: '« {{name}} » sera retirée de vos habitudes actives.', noHabitsTitle: "Aucune habitude aujourd'hui", noHabitsBody: 'Créez une habitude pour bâtir une routine.',
   },
   preferences: { title: 'Préférences', subtitle: 'Choisissez votre devise et la langue de l’application', regional: 'Paramètres régionaux', regionalHint: 'Ces choix déterminent comment les informations s’affichent.', chooseCurrency: 'Choisir une devise', chooseLanguage: 'Choisir une langue', saveChanges: 'Enregistrer les modifications', note: 'La langue choisie s’applique immédiatement après l’enregistrement.' },
   analysis: { subtitle: 'Objectifs, tendances et prochaines étapes utiles', overview: 'Votre progression en bref', overviewBody: '{{momentum}} % d’élan sur {{count}} objectifs actifs', goalsTitle: 'Progression des objectifs', allInsights: 'Autres analyses', noInsights: 'Aucune nouvelle analyse pour le moment.', reports: 'Ouvrir les rapports', loadError: 'Impossible de charger votre analyse.' },

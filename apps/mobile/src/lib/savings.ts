@@ -14,6 +14,7 @@ export type SavingsGoal = {
   is_unlocked: boolean;
   installments_remaining: number;
   projected_completion: string;
+  has_activity: boolean;
 };
 
 export type SavingsOverview = {

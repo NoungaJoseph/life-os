@@ -3,6 +3,7 @@ import { profileRepository } from '../repositories/profile.repository';
 import { ensureTaxonomySeeded } from '../repositories/taxonomy.repository';
 import { AppError } from '../utils/errors';
 import { addDays, localDate } from './dates';
+import { syncSavingsGoalCheckin } from './savings-checkin';
 import {
   AreaPillar, buildInsights, CompletionRow, GoalProjection, GoalRow, goalProgress, habitDueOn, HabitRow, habitStats, HabitStats,
   lifeBalance, MilestoneRow, momentum, PillarRow, projectGoal, TaskRow, taskBehavior,
@@ -31,6 +32,12 @@ export async function loadSnapshot(db: SupabaseClient, userId: string) {
   const today = localDate(new Date().toISOString(), tz);
   const since = addDays(today, -60);
   const sinceIso = `${since}T00:00:00Z`;
+
+  // Reconcile today's actual savings deposits before building dashboard progress.
+  const linkedSavings = await optional<Array<{ name: string; account_id: string }>>(
+    db.from('personal_savings_goals').select('name,account_id').eq('user_id', userId), [],
+  );
+  await Promise.allSettled(linkedSavings.map((goal) => syncSavingsGoalCheckin(db, userId, goal.name, goal.account_id)));
 
   const [tasks, habits, completions, goals, pillars, areaPillars, transformationAreas, transformationCheckins, incomes, expenses, debtPayments] = await Promise.all([
     must<TaskRow[]>(db.from('tasks').select('id,title,priority,due_date,completed_at,created_at,life_area_id,goal_id,is_daily')

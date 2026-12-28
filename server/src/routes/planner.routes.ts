@@ -6,6 +6,7 @@ import { assertOwned } from '../utils/ownership';
 import { toRange } from '../utils/pagination';
 import { created, ok } from '../utils/response';
 import { latestGoalDueDate } from '../services/goal-followups';
+import { syncSavingsGoalCheckin } from '../services/savings-checkin';
 import {
   createHabitSchema, createJournalSchema, createMilestoneSchema, createTaskSchema, habitDayParams, listJournalQuery, listTasksQuery,
   milestoneParams, updateGoalSchema, updateHabitSchema, updateMilestoneSchema, updateTaskSchema, uuidParam,
@@ -16,6 +17,9 @@ const db500 = (m: string) => new AppError(500, 'DB_ERROR', m);
 
 plannerRouter.get('/goal-followups/today', asyncHandler(async (req, res) => {
   const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : new Date().toISOString().slice(0, 10);
+  const { data: savingsGoals, error: savingsError } = await req.db!.from('personal_savings_goals').select('name,account_id').eq('user_id', req.userId!);
+  if (savingsError) throw db500(savingsError.message);
+  await Promise.allSettled((savingsGoals ?? []).map((goal: any) => syncSavingsGoalCheckin(req.db!, req.userId!, goal.name, goal.account_id)));
   const { data: goals, error: ge } = await req.db!.from('goals').select('id,title,checkin_frequency,checkin_days,checkin_day_of_month').eq('user_id', req.userId!).eq('status', 'active');
   if (ge) throw db500(ge.message);
   const due = (goals ?? []).map((g: any) => ({ ...g, due_date: latestGoalDueDate(g, date) }));

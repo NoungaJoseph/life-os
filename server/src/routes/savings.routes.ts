@@ -4,11 +4,13 @@ import { z } from 'zod';
 import { adminClient } from '../config/supabase';
 import { validate } from '../middleware/validate';
 import { buildSavingsGoalView } from '../services/savings';
+import { syncSavingsGoalCheckin } from '../services/savings-checkin';
 import { walletContext } from '../services/wallet-ledger';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError, badRequest } from '../utils/errors';
+import { logger } from '../utils/logger';
 import { created, ok } from '../utils/response';
-import { isoDate } from '../validators/schemas';
+import { isoDate, uuidParam } from '../validators/schemas';
 
 export const savingsRouter = Router();
 
@@ -73,11 +75,17 @@ savingsRouter.get('/savings', asyncHandler(async (req, res) => {
     if (balancesRes.error) {
       throw new AppError(500, 'SAVINGS_ERROR', balancesRes.error.message);
     }
+    const entriesRes = accountIds.length
+      ? await adminClient.from('ledger_entries').select('account_id').in('account_id', accountIds)
+      : { data: [], error: null };
+    if (entriesRes.error) throw new AppError(500, 'SAVINGS_ERROR', entriesRes.error.message);
+    const started = new Set((entriesRes.data ?? []).map((entry: any) => entry.account_id));
     const balanceMap = new Map((balancesRes.data ?? []).map((a: any) => [a.id, Number(a.balance ?? 0)]));
 
-    const items = goalRows.map((goal: any) =>
-      buildSavingsGoalView(goal, balanceMap.get(goal.account_id) ?? 0),
-    );
+    const items = goalRows.map((goal: any) => ({
+      ...buildSavingsGoalView(goal, balanceMap.get(goal.account_id) ?? 0),
+      has_activity: started.has(goal.account_id),
+    }));
     const goalsTotal = items.reduce((n, g) => n + g.balance, 0);
     const unassigned = Number(account.data?.balance ?? 0);
 
@@ -137,13 +145,28 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
   created(res, buildSavingsGoalView(goal.data, 0));
 }));
 
+savingsRouter.delete('/savings/goals/:id', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const uid = req.userId!;
+  const goal = await adminClient.from('personal_savings_goals').select('id,account_id').eq('id', req.params.id).eq('user_id', uid).maybeSingle();
+  if (goal.error) throw new AppError(500, 'SAVINGS_ERROR', goal.error.message);
+  if (!goal.data) throw badRequest('Savings goal not found');
+  const entries = await adminClient.from('ledger_entries').select('id').eq('account_id', goal.data.account_id).limit(1);
+  if (entries.error) throw new AppError(500, 'SAVINGS_ERROR', entries.error.message);
+  if (entries.data?.length) throw new AppError(409, 'SAVINGS_GOAL_STARTED', 'A savings goal with any money activity cannot be deleted');
+  const removed = await adminClient.from('personal_savings_goals').delete().eq('id', goal.data.id).eq('user_id', uid);
+  if (removed.error) throw new AppError(500, 'SAVINGS_ERROR', removed.error.message);
+  const account = await adminClient.from('ledger_accounts').delete().eq('id', goal.data.account_id).eq('user_id', uid);
+  if (account.error) throw new AppError(500, 'SAVINGS_ERROR', account.error.message);
+  ok(res, { deleted: true });
+}));
+
 for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'release', 'withdraw'] as const) {
   const path = action === 'withdraw_goal' ? '/savings/withdraw-goal' : `/savings/${action}`;
   savingsRouter.post(path, validate(moveBody), asyncHandler(async (req, res) => {
     const needsGoal = action === 'contribute' || action === 'withdraw_goal' || action === 'allocate' || action === 'release';
     if (needsGoal && !req.body.goal_id) throw badRequest('Choose a savings goal');
     const goalInfo = needsGoal
-      ? await adminClient.from('personal_savings_goals').select('name,kind').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
+      ? await adminClient.from('personal_savings_goals').select('name,kind,account_id').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
       : null;
     if (goalInfo?.error) throw new AppError(500, 'SAVINGS_ERROR', goalInfo.error.message);
     if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.reason?.trim()) {
@@ -166,6 +189,13 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
         locked ? 'GOAL_LOCKED' : insufficient ? 'INSUFFICIENT_FUNDS' : 'SAVINGS_ERROR',
         error.message,
       );
+    }
+    if ((action === 'contribute' || action === 'allocate') && goalInfo?.data) {
+      try {
+        await syncSavingsGoalCheckin(adminClient, req.userId!, goalInfo.data.name, goalInfo.data.account_id);
+      } catch (syncError) {
+        logger.warn({ err: syncError }, 'Could not sync savings contribution to a daily goal check-in');
+      }
     }
     created(res, goalInfo?.data?.name ? { ...data, goal_name: goalInfo.data.name } : data);
   }));

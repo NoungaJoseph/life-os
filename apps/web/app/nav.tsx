@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from '../lib/api';
 
-const LINKS = [['/today', 'Today'], ['/goals', 'Goals'], ['/finance', 'Finance']] as const;
+const LINKS = [['/today', 'Today'], ['/goals', 'Goals'], ['/planner', 'Planner'], ['/finance', 'Finance'], ['/transformation', 'Change'], ['/workspace', 'Workspace']] as const;
 const DASHBOARD_PATHS = new Set<string>(LINKS.map(([href]) => href));
 
 export function Nav() {

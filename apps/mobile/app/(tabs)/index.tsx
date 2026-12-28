@@ -21,21 +21,40 @@ export default function Home() {
   const toggleTask = useToggleTask();
   const toggleHabit = useToggleHabit();
   const activeGoals = (q.data?.goals ?? []).filter((item) => item.status === 'active');
-  const [goalIndex, setGoalIndex] = useState(0);
+  const slides = [
+    ...activeGoals.map((item) => ({ kind: 'goal' as const, id: item.id })),
+    ...(followUp.data ? [{ kind: 'habits' as const }, { kind: 'food' as const }, { kind: 'water' as const }, { kind: 'activity' as const }] : []),
+  ];
+  const slideCount = slides.length;
+  const [slideIndex, setSlideIndex] = useState(0);
   useEffect(() => {
-    setGoalIndex((index) => activeGoals.length ? index % activeGoals.length : 0);
-    if (activeGoals.length < 2) return;
-    const timer = setInterval(() => setGoalIndex((index) => (index + 1) % activeGoals.length), 6000);
+    setSlideIndex((index) => slideCount ? index % slideCount : 0);
+    if (slideCount < 2) return;
+    const timer = setInterval(() => setSlideIndex((index) => (index + 1) % slideCount), 7000);
     return () => clearInterval(timer);
-  }, [activeGoals.length]);
+  }, [slideCount]);
 
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <Screen><ErrorState message={q.error ? errorMessage(q.error, tr) : tr('home.loadError')} onRetry={() => void q.refetch()} /></Screen>;
   const d = q.data;
-  const goal = activeGoals[goalIndex];
+  const slide = slides[slideIndex] ?? (activeGoals[0] ? { kind: 'goal' as const, id: activeGoals[0].id } : { kind: 'habits' as const });
+  const goal = slide.kind === 'goal' ? activeGoals.find((item) => item.id === slide.id) : undefined;
+  const missingHabits = d.habits.filter((habit) => !habit.stats.completed_today);
+  const nutrition = followUp.data?.food_logs?.nutrition ?? {};
+  const nutritionTargets = followUp.data?.food_logs?.targets ?? {};
+  const water = followUp.data?.water;
+  const workouts = followUp.data?.workouts;
   const progress = goal ? Math.max(0, Math.min(100, Math.round(goal.progress * 100))) : d.momentum ?? 0;
-  const focusTitle = goal?.title ?? tr('home.focusEmptyTitle');
-  const focusSubtitle = goal ? tr('home.goalTarget', { pct: progress }) : tr('home.focusEmptyBody');
+  const focusTitle = goal?.title ?? (slide.kind === 'habits' ? tr('home.habits') : slide.kind === 'food' ? tr('nutritionProfile.today') : slide.kind === 'water' ? tr('modules.water.title') : slide.kind === 'activity' ? tr('home.activity') : tr('home.focusEmptyTitle'));
+  const focusSubtitle = goal ? tr('home.goalTarget', { pct: progress }) : slide.kind === 'habits' ? tr('home.missingHabits', { count: missingHabits.length }) : slide.kind === 'food' ? tr('home.mealsLogged', { count: followUp.data?.food_logs?.count ?? 0 }) : slide.kind === 'water' ? tr('home.waterProgress', { amount: water?.consumed_ml ?? 0, target: water?.target_ml ?? 2000 }) : slide.kind === 'activity' ? tr('home.workoutProgress', { done: workouts?.done_this_week ?? 0, target: workouts?.target_weekly ?? 3 }) : tr('home.focusEmptyBody');
+  const openSlide = () => {
+    if (goal) router.push({ pathname: '/goal/[id]', params: { id: goal.id } } as never);
+    else if (slide.kind === 'habits') router.push('/planner');
+    else if (slide.kind === 'food') router.push('/module/food-logs');
+    else if (slide.kind === 'water') router.push('/module/water');
+    else if (slide.kind === 'activity') router.push('/module/workout-logs');
+    else router.push('/goals');
+  };
   const rows = [
     { title: tr('home.priorities'), hint: tr('home.todoSummary', { count: d.summary.tasks_open }), icon: 'checkbox-outline' as const, href: '/planner' },
     { title: tr('home.habits'), hint: tr('home.habitsProgress', { done: d.summary.habits_done, due: d.summary.habits_due }), icon: 'repeat-outline' as const, href: '/planner' },
@@ -64,26 +83,36 @@ export default function Home() {
       </FadeIn>
 
       <FadeIn key={goal?.id ?? 'today-focus'} delay={45}>
-        <Press onPress={() => router.push(goal ? ({ pathname: '/goal/[id]', params: { id: goal.id } } as never) : '/goals')}>
+        <Press onPress={openSlide}>
           <LinearGradient colors={['#3047B5', '#263B9C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={{ marginHorizontal: -spacing.lg, borderRadius: 0, padding: spacing.lg, minHeight: 226, justifyContent: 'space-between', overflow: 'hidden' }}>
             <View style={{ position: 'absolute', right: -38, top: -34, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(8,20,74,0.22)' }} />
             <View className="flex-row items-center justify-between">
-              <Text size="sm" color="#FFFFFF" weight="600">{goal ? tr('home.featuredGoal') : tr('home.focusToday')}</Text>
-              <View className="rounded-full border border-white/30 px-3 py-1"><Text size="xs" color="#FFFFFF">{tr('home.viewGoal')}</Text></View>
+              <Text size="sm" color="#FFFFFF" weight="600">{goal ? tr('home.featuredGoal') : slide.kind === 'habits' ? tr('home.habitsToday') : slide.kind === 'food' ? tr('home.foodToday') : slide.kind === 'water' ? tr('home.waterToday') : tr('home.activity')}</Text>
+              <View className="rounded-full border border-white/30 px-3 py-1"><Text size="xs" color="#FFFFFF">{goal ? tr('home.viewGoal') : tr('home.openBreakdown')}</Text></View>
             </View>
             <View className="gap-3">
               <Text size="xl" color="#FFFFFF" weight="700" numberOfLines={2}>{focusTitle}</Text>
-              <View className="flex-row items-end justify-between">
-                <View className="flex-row items-end gap-4">
-                  <View><Text size="xxl" color="#FFFFFF" weight="700">{progress}%</Text><Text size="xs" color="#DCE3FF">{tr('home.completeLabel')}</Text></View>
-                  <View className="pb-1"><Text size="lg" color="#FFFFFF" weight="600">{d.summary.tasks_open}</Text><Text size="xs" color="#DCE3FF">{tr('home.tasksOpen')}</Text></View>
-                </View>
-                <Text size="xs" color="#E6EAFF">{focusSubtitle}</Text>
-              </View>
-              <View style={{ height: 6, backgroundColor: 'rgba(255,255,255,0.28)', borderRadius: 4, overflow: 'hidden' }}><View style={{ width: `${progress}%`, height: 6, backgroundColor: '#FFFFFF', borderRadius: 4 }} /></View>
-              <View className="flex-row justify-between"><Text size="xs" color="#DCE3FF">{tr('home.todayAtAGlance', { count: d.summary.habits_done, total: d.summary.habits_due })}</Text><Text size="xs" color="#FFFFFF" weight="600">{progress}%</Text></View>
-              {activeGoals.length > 1 ? <View className="flex-row justify-center gap-1.5">{activeGoals.map((item, index) => <View key={item.id} style={{ width: index === goalIndex ? 14 : 5, height: 5, borderRadius: 3, backgroundColor: index === goalIndex ? '#FFFFFF' : 'rgba(255,255,255,0.45)' }} />)}</View> : null}
+              {goal ? <>
+                <View className="flex-row items-end justify-between"><View className="flex-row items-end gap-4"><View><Text size="xxl" color="#FFFFFF" weight="700">{progress}%</Text><Text size="xs" color="#DCE3FF">{tr('home.completeLabel')}</Text></View><View className="pb-1"><Text size="lg" color="#FFFFFF" weight="600">{d.summary.tasks_open}</Text><Text size="xs" color="#DCE3FF">{tr('home.tasksOpen')}</Text></View></View><Text size="xs" color="#E6EAFF">{focusSubtitle}</Text></View>
+                <View style={{ height: 6, backgroundColor: 'rgba(255,255,255,0.28)', borderRadius: 4, overflow: 'hidden' }}><View style={{ width: `${progress}%`, height: 6, backgroundColor: '#FFFFFF', borderRadius: 4 }} /></View>
+              </> : slide.kind === 'habits' ? <>
+                <View className="flex-row items-end gap-3"><Text size="xxl" color="#FFFFFF" weight="700">{d.summary.habits_done}/{d.summary.habits_due}</Text><Text size="sm" color="#DCE3FF">{tr('home.habits')}</Text></View>
+                <View className="gap-1">{d.habits.length === 0 ? <Text size="sm" color="#FFFFFF">{tr('home.noHabitsScheduled')}</Text> : missingHabits.length ? missingHabits.slice(0, 2).map((habit) => <Text key={habit.id} size="sm" color="#FFFFFF">• {habit.name} · {tr('home.habitRateShort', { pct: Math.round(habit.stats.rate30 * 100) })}</Text>) : <Text size="sm" color="#FFFFFF">{tr('home.allHabitsDone')}</Text>}</View>
+              </> : slide.kind === 'food' ? <>
+                {([['calories_kcal', 'calorie_target_kcal', 'calories', 'kcal'], ['protein_g', 'protein_target_g', 'protein', 'g'], ['carbs_g', 'carbs_target_g', 'carbs', 'g'], ['fat_g', 'fat_target_g', 'fat', 'g']] as const).map(([actual, target, label, unit]) => {
+                  const used = Number(nutrition[actual] ?? 0);
+                  const targetValue = Number(nutritionTargets[target] ?? 0);
+                  return <View key={actual} className="gap-1"><View className="flex-row justify-between"><Text size="xs" color="#FFFFFF">{tr(`nutritionProfile.${label}`)}</Text><Text size="xs" color="#DCE3FF">{Math.round(used)}{targetValue ? ` / ${Math.round(targetValue)}` : ''} {unit}</Text></View><View style={{ height: 4, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 2, overflow: 'hidden' }}><View style={{ width: `${targetValue ? Math.min(100, used / targetValue * 100) : 0}%`, height: 4, backgroundColor: '#FFFFFF' }} /></View></View>;
+                })}
+              </> : slide.kind === 'water' ? <>
+                <View className="flex-row items-end gap-2"><Text size="xxl" color="#FFFFFF" weight="700">{((water?.consumed_ml ?? 0) / 1000).toFixed(1)} L</Text><Text size="sm" color="#DCE3FF">/ {((water?.target_ml ?? 2000) / 1000).toFixed(1)} L</Text></View>
+                <View style={{ height: 7, backgroundColor: 'rgba(255,255,255,0.28)', borderRadius: 4, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (water?.consumed_ml ?? 0) / (water?.target_ml ?? 2000) * 100)}%`, height: 7, backgroundColor: '#FFFFFF' }} /></View>
+              </> : <>
+                <View className="flex-row items-end gap-3"><Text size="xxl" color="#FFFFFF" weight="700">{workouts?.done_this_week ?? 0}/{workouts?.target_weekly ?? 3}</Text><Text size="sm" color="#DCE3FF">{tr('home.workoutsThisWeek')}</Text></View>
+                <Text size="sm" color="#FFFFFF">{tr('home.workoutToday', { count: workouts?.done ?? 0 })}</Text>
+              </>}
+              {slides.length > 1 ? <View className="flex-row justify-center gap-1.5">{slides.map((item, index) => <View key={`${item.kind}-${'id' in item ? item.id : ''}`} style={{ width: index === slideIndex ? 14 : 5, height: 5, borderRadius: 3, backgroundColor: index === slideIndex ? '#FFFFFF' : 'rgba(255,255,255,0.45)' }} />)}</View> : null}
             </View>
           </LinearGradient>
         </Press>

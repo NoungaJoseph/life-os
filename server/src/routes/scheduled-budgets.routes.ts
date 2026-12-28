@@ -11,8 +11,8 @@ const schema = z.object({
   name: z.string().trim().min(2).max(80), category: z.string().trim().min(1).max(60).refine((v) => v.toLowerCase() !== 'health'),
   period: z.enum(['daily','weekly','monthly']), release_frequency: z.enum(['daily','weekly','monthly']), amount: z.number().int().positive().max(100_000_000),
   release_amount: z.number().int().positive().max(10_000_000), release_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7), timezone: z.string().min(1).max(100),
-}).strict().refine((v) => v.release_amount <= v.amount, { message: 'Release amount cannot exceed reserved budget' });
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7), timezone: z.string().min(1).max(100), starts_on: z.string().date(),
+}).strict().refine((v) => v.release_amount <= v.amount, { message: 'Reserved amount must be at least the release amount', path: ['amount'] });
 
 scheduledBudgetsRouter.get('/scheduled-budgets', asyncHandler(async (req, res) => {
   const { data, error } = await adminClient.from('scheduled_budgets').select('*,ledger_accounts!scheduled_budgets_account_id_fkey(balance)').eq('user_id', req.userId!).order('created_at', { ascending: false });
@@ -26,7 +26,7 @@ scheduledBudgetsRouter.post('/scheduled-budgets', validate(schema), asyncHandler
   const { data, error } = await adminClient.rpc('create_scheduled_budget', {
     p_user: req.userId!, p_name: req.body.name, p_category: req.body.category, p_period: req.body.period, p_release_frequency: req.body.release_frequency,
     p_amount: req.body.amount, p_release_amount: req.body.release_amount, p_release_time: req.body.release_time,
-    p_weekdays: req.body.weekdays, p_timezone: req.body.timezone, p_key: key,
+    p_weekdays: req.body.weekdays, p_timezone: req.body.timezone, p_starts_on: req.body.starts_on, p_key: key,
   });
   if (error) throw new AppError(/insufficient/i.test(error.message) ? 409 : 400, /insufficient/i.test(error.message) ? 'INSUFFICIENT_FUNDS' : 'BUDGET_ERROR', error.message);
   created(res, data);

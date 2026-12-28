@@ -20,7 +20,8 @@ A personal life operating system: Life Vision → 5 Pillars → 10 Life Areas �
 ```
 apps/mobile/               Expo React Native app (auth, onboarding, dashboard, goals, planner, coach)
 server/                    Express + TypeScript API (/api/v1)
-apps/web/                  Next.js web companion (sign in, today, goals, finance)
+apps/web/                  Next.js web app (today, goals, planner, finance, full life workspace)
+apps/admin/                Separate role-protected Express admin backend
 supabase/migrations/       SQL migrations: core_schema, journal, life_modules, debts_push (date order)
 supabase/seed.sql          Default 5 pillars, 10 life areas
 packages/design-tokens/    Shared colours, spacing, radii, type sizes
@@ -35,6 +36,7 @@ Mobile app: `apps/mobile` (Expo SDK 58, Expo Router, TanStack Query, React Hook 
 2. `cp server/.env.example server/.env` and fill in the Supabase URL and keys. The service-role key stays on the server only.
 3. `npm install`
 4. `npm run dev:server` (API on http://localhost:4000, health check at `/health`)
+5. The standalone admin website reads the same Supabase connection from `server/.env`. Add your admin user UUID to `apps/admin/.env` as `ADMIN_USER_IDS`, then run `npm run dev:admin` and open `http://localhost:4100`.
 
 ## API (v1)
 
@@ -69,6 +71,7 @@ Responses: `{ "success": true, "data": ... }` or `{ "success": false, "error": {
 
 - Every user table has RLS (`user_id = auth.uid()`); the API queries with a per-request client acting as the user, so RLS applies even if API code has a bug.
 - Request bodies are not logged; the `Authorization` header is redacted.
+- The separate `apps/admin/` service verifies Supabase access tokens and requires a trusted admin app-metadata role or an explicitly configured `ADMIN_USER_IDS` allowlist. Its service-role key must stay in that backend's environment.
 
 ## Deploy API to Render
 

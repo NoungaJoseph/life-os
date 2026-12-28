@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { DateField } from '../src/components/DateField';
 import { MoneyField } from '../src/components/MoneyField';
 import {
@@ -26,7 +26,7 @@ import {
   success,
 } from '../src/components/ui';
 import { formatNumber } from '../src/i18n';
-import { api } from '../src/lib/api';
+import { ApiError, api } from '../src/lib/api';
 import { addDays, shortDate } from '../src/lib/dates';
 import { errorMessage } from '../src/lib/errors';
 import { parseMoneyInput } from '../src/lib/moneyInput';
@@ -84,6 +84,21 @@ export default function Savings() {
       refresh();
     },
   });
+
+  const removeGoal = useMutation({
+    mutationFn: (id: string) => api(`/savings/goals/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { success(); refresh(); },
+    onError: (error) => Alert.alert(t('savings.deleteFailed'), error instanceof ApiError && error.code === 'SAVINGS_GOAL_STARTED' ? t('savings.startedDeleteBlocked') : errorMessage(error, t)),
+  });
+
+  const confirmRemove = (id: string, goalName: string) => Alert.alert(
+    t('savings.deleteTitle'),
+    t('savings.deleteConfirm', { name: goalName }),
+    [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('savings.deleteAction'), style: 'destructive', onPress: () => removeGoal.mutate(id) },
+    ],
+  );
 
   const submitCreate = () => {
     const goalName = name.trim();
@@ -190,7 +205,8 @@ export default function Savings() {
           const pct = g.progress_pct ?? (targetAmount ? Math.min(100, Math.round((g.balance / targetAmount) * 100)) : 0);
           const unlocked = g.is_unlocked ?? g.balance >= targetAmount;
           return (
-            <Card key={g.id} className="gap-2.5" onPress={() => router.push(`/savings/${g.id}`)}>
+            <View key={g.id}>
+            <Card className="gap-2.5" onPress={() => router.push(`/savings/${g.id}`)}>
               <View className="flex-row items-center justify-between gap-2">
                 <View className="flex-1 flex-row items-center gap-2">
                   <Ionicons
@@ -216,6 +232,8 @@ export default function Savings() {
                 <Text size="xs" muted>{t('savings.targetDateLabel', { date: shortDate(g.target_date) })}</Text>
               ) : null}
             </Card>
+            {!g.has_activity ? <Button title={t('savings.deleteAction')} variant="ghost" icon="trash-outline" loading={removeGoal.isPending && removeGoal.variables === g.id} onPress={() => confirmRemove(g.id, g.name)} /> : null}
+            </View>
           );
         })
       )}

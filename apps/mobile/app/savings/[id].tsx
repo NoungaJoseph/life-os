@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { MoneyField } from '../../src/components/MoneyField';
 import {
   Button,
@@ -24,7 +24,7 @@ import {
   success,
 } from '../../src/components/ui';
 import { formatNumber } from '../../src/i18n';
-import { api } from '../../src/lib/api';
+import { ApiError, api } from '../../src/lib/api';
 import { shortDate } from '../../src/lib/dates';
 import { errorMessage } from '../../src/lib/errors';
 import { formatMoneyInput, parseMoneyInput } from '../../src/lib/moneyInput';
@@ -51,6 +51,8 @@ export default function SavingsGoalDetail() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['personal-savings'] });
     void qc.invalidateQueries({ queryKey: ['wallet'] });
+    void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    void qc.invalidateQueries({ queryKey: ['goals'] });
   };
 
   const contribute = useMutation({
@@ -84,6 +86,13 @@ export default function SavingsGoalDetail() {
       refresh();
     },
   });
+
+  const removeGoal = useMutation({
+    mutationFn: () => api(`/savings/goals/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { success(); refresh(); router.back(); },
+    onError: (error) => Alert.alert(t('savings.deleteFailed'), error instanceof ApiError && error.code === 'SAVINGS_GOAL_STARTED' ? t('savings.startedDeleteBlocked') : errorMessage(error, t)),
+  });
+
 
   const submitAdd = () => {
     const n = parseMoneyInput(addAmount);
@@ -124,6 +133,11 @@ export default function SavingsGoalDetail() {
       </Screen>
     );
   }
+
+  const confirmRemove = () => Alert.alert(t('savings.deleteTitle'), t('savings.deleteConfirm', { name: goal.name }), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('savings.deleteAction'), style: 'destructive', onPress: () => removeGoal.mutate() },
+  ]);
 
   const walletBalance = q.data?.wallet_balance ?? 0;
   const remaining = goal.remaining ?? Math.max(0, goal.target_amount - goal.balance);
@@ -266,6 +280,8 @@ export default function SavingsGoalDetail() {
           ) : null}
         </Card>
       )}
+
+      {!goal.has_activity ? <Button title={t('savings.deleteAction')} variant="ghost" icon="trash-outline" loading={removeGoal.isPending} onPress={confirmRemove} /> : null}
     </Screen>
   );
 }

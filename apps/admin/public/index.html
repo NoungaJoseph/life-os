@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#17392f" />
+    <title>MY LIFE OS · Admin</title>
+    <link rel="stylesheet" href="/assets/admin.css" />
+    <script src="/assets/admin.js?v=first-admin-setup" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar"><a class="brand" href="/" aria-label="MY LIFE OS Admin"><span class="brand-mark">M</span><span>MY LIFE OS <b>ADMIN</b></span></a><button id="signout" class="button ghost hidden">Sign out</button></header>
+      <section id="login" class="login-wrap"><form id="login-form" class="login-card"><p class="eyebrow">PRIVATE ADMINISTRATION</p><h1>Welcome back.</h1><p class="muted">Sign in with an account that has admin access.</p><label>Email<input type="email" name="email" autocomplete="username" required /></label><label>Password<input type="password" name="password" autocomplete="current-password" required /></label><button class="button primary" type="submit">Sign in</button><p id="login-error" class="error" role="alert"></p><button id="show-bootstrap" class="text-button hidden" type="button">Create the first admin account</button></form>
+        <form id="bootstrap-form" class="login-card hidden"><p class="eyebrow">ONE-TIME LOCAL SETUP</p><h1>Create admin.</h1><p class="muted">This setup is available only on this computer and closes after the first admin is created.</p><label>Full name<input type="text" name="full_name" autocomplete="name" minlength="2" maxlength="100" required /></label><label>Email<input type="email" name="email" autocomplete="email" required /></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" required /></label><label>Confirm password<input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required /></label><button class="button primary" type="submit">Create admin account</button><p id="bootstrap-error" class="error" role="alert"></p><button id="back-login" class="text-button" type="button">Back to sign in</button></form>
+      </section>
+      <section id="console" class="hidden"><div class="heading"><div><p class="eyebrow">CONTROL CENTER</p><h1>Admin console.</h1><p class="muted">Manage accounts and review recent activity.</p></div><button id="refresh" class="button ghost">Refresh data</button></div><p id="notice" class="notice hidden" role="status"></p><section id="counts" class="counts"></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACCOUNT ACCESS</p><h2>Users</h2></div><form id="search-form" class="search"><input name="search" placeholder="Search email or name" aria-label="Search users" /><button class="button primary">Search</button></form></div><div id="users" class="list"></div></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ADMIN HISTORY</p><h2>Recent actions</h2></div></div><div id="audit" class="list"></div></section></section>
+    </main>
+  </body>
+</html>

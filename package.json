@@ -3,12 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "description": "MY LIFE OS - Design your life. Execute your goals. Become better.",
-  "workspaces": ["server"],
+  "workspaces": ["server", "apps/admin"],
   "scripts": {
     "dev:server": "npm run dev --workspace server",
     "build:server": "npm run build --workspace server",
     "typecheck": "npm run typecheck --workspace server",
     "dev:web": "cd apps/web && npm run dev",
+    "dev:admin": "npm run dev --workspace mylifeos-admin-backend",
+    "build:admin": "npm run build --workspace mylifeos-admin-backend",
     "db:migrate": "npx supabase db push --include-all",
     "db:migrate:dry": "npx supabase db push --include-all --dry-run"
   }
