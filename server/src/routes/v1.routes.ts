@@ -28,11 +28,13 @@ import { familySavingsRouter } from './family-savings.routes';
 import { transformationRouter } from './transformation.routes';
 import { reportsRouter } from './reports.routes';
 import { scheduledBudgetsRouter } from './scheduled-budgets.routes';
+import { adminRouter } from './admin.routes';
 
 export const v1Router = Router();
 
 v1Router.use(requireAuth);
 v1Router.use(deviceSession);
+v1Router.use('/admin', adminRouter);
 v1Router.use(securityRouter);
 v1Router.use(walletRouter);
 v1Router.use(groupsRouter);

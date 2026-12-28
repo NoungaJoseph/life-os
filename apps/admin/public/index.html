@@ -4,17 +4,77 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#17392f" />
-    <title>MY LIFE OS · Admin</title>
-    <link rel="stylesheet" href="/assets/admin.css" />
-    <script src="/assets/admin.js?v=first-admin-setup" defer></script>
+    <title>MY LIFE OS - Admin</title>
+    <link rel="stylesheet" href="/assets/admin.css?v=dashboard-v3" />
+    <script src="/assets/admin.js?v=dashboard-v3" defer></script>
   </head>
   <body>
     <main class="shell">
-      <header class="topbar"><a class="brand" href="/" aria-label="MY LIFE OS Admin"><span class="brand-mark">M</span><span>MY LIFE OS <b>ADMIN</b></span></a><button id="signout" class="button ghost hidden">Sign out</button></header>
-      <section id="login" class="login-wrap"><form id="login-form" class="login-card"><p class="eyebrow">PRIVATE ADMINISTRATION</p><h1>Welcome back.</h1><p class="muted">Sign in with an account that has admin access.</p><label>Email<input type="email" name="email" autocomplete="username" required /></label><label>Password<input type="password" name="password" autocomplete="current-password" required /></label><button class="button primary" type="submit">Sign in</button><p id="login-error" class="error" role="alert"></p><button id="show-bootstrap" class="text-button hidden" type="button">Create the first admin account</button></form>
-        <form id="bootstrap-form" class="login-card hidden"><p class="eyebrow">ONE-TIME LOCAL SETUP</p><h1>Create admin.</h1><p class="muted">This setup is available only on this computer and closes after the first admin is created.</p><label>Full name<input type="text" name="full_name" autocomplete="name" minlength="2" maxlength="100" required /></label><label>Email<input type="email" name="email" autocomplete="email" required /></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" required /></label><label>Confirm password<input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required /></label><button class="button primary" type="submit">Create admin account</button><p id="bootstrap-error" class="error" role="alert"></p><button id="back-login" class="text-button" type="button">Back to sign in</button></form>
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="MY LIFE OS Admin"><span class="brand-mark">M</span><span>MY LIFE OS <b>ADMIN</b></span></a>
+        <button id="signout" class="button ghost hidden" type="button">Sign out</button>
+      </header>
+      <section id="login" class="login-wrap">
+        <form id="login-form" class="login-card">
+          <p class="eyebrow">PRIVATE ADMINISTRATION</p>
+          <h1>Welcome back.</h1>
+          <p class="muted">Sign in with an account that has admin access.</p>
+          <label>Email<input type="email" name="email" autocomplete="username" required /></label>
+          <label for="login-password">Password</label>
+          <div class="password-control">
+            <input id="login-password" type="password" name="password" autocomplete="current-password" required />
+            <button id="toggle-login-password" class="password-toggle" type="button" aria-controls="login-password" aria-pressed="false">Show</button>
+          </div>
+          <button class="button primary login-submit" type="submit"><span class="spinner button-spinner hidden" aria-hidden="true"></span><span class="button-label">Sign in</span></button>
+          <p id="login-error" class="error" role="alert"></p>
+          <button id="show-bootstrap" class="text-button hidden" type="button">Create the first admin account</button>
+        </form>
+        <form id="bootstrap-form" class="login-card hidden">
+          <p class="eyebrow">ONE-TIME LOCAL SETUP</p><h1>Create admin.</h1>
+          <p class="muted">This setup is available only on this computer and closes after the first admin is created.</p>
+          <label>Full name<input type="text" name="full_name" autocomplete="name" minlength="2" maxlength="100" required /></label>
+          <label>Email<input type="email" name="email" autocomplete="email" required /></label>
+          <label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" required /></label>
+          <label>Confirm password<input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required /></label>
+          <button class="button primary" type="submit">Create admin account</button>
+          <p id="bootstrap-error" class="error" role="alert"></p>
+          <button id="back-login" class="text-button" type="button">Back to sign in</button>
+        </form>
       </section>
-      <section id="console" class="hidden"><div class="heading"><div><p class="eyebrow">CONTROL CENTER</p><h1>Admin console.</h1><p class="muted">Manage accounts and review recent activity.</p></div><button id="refresh" class="button ghost">Refresh data</button></div><p id="notice" class="notice hidden" role="status"></p><section id="counts" class="counts"></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACCOUNT ACCESS</p><h2>Users</h2></div><form id="search-form" class="search"><input name="search" placeholder="Search email or name" aria-label="Search users" /><button class="button primary">Search</button></form></div><div id="users" class="list"></div></section><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ADMIN HISTORY</p><h2>Recent actions</h2></div></div><div id="audit" class="list"></div></section></section>
+      <section id="console" class="admin-dashboard hidden">
+        <div class="dashboard-heading">
+          <div><p class="eyebrow">MY LIFE OS &middot; OPERATIONS</p><h1>Admin dashboard</h1><p class="muted">Members, money flow, and account activity in one place.</p></div>
+          <button id="refresh" class="button refresh-button" type="button"><span aria-hidden="true">&#8635;</span> Refresh</button>
+        </div>
+        <p id="notice" class="notice hidden" role="status"></p>
+        <section class="stats-grid" aria-label="Platform totals">
+          <article class="stat-card users-stat"><div class="stat-top"><span class="stat-icon">U</span><span class="stat-kicker">MEMBERS</span></div><strong id="stat-users">-</strong><span class="stat-label">Total users</span></article>
+          <article class="stat-card deposit-stat"><div class="stat-top"><span class="stat-icon">&#8595;</span><span class="stat-kicker">MONEY IN</span></div><strong id="stat-deposits">-</strong><span class="stat-label">Total deposits <small>XAF</small></span></article>
+          <article class="stat-card withdrawal-stat"><div class="stat-top"><span class="stat-icon">&#8593;</span><span class="stat-kicker">MONEY OUT</span></div><strong id="stat-withdrawals">-</strong><span class="stat-label">Total withdrawals <small>XAF</small></span></article>
+          <article class="stat-card fee-stat"><div class="stat-top"><span class="stat-icon">%</span><span class="stat-kicker">FEE INCOME</span></div><strong id="stat-fees">-</strong><span class="stat-label">At 0.5% <small>XAF</small></span></article>
+        </section>
+        <section class="panel daily-panel">
+          <div class="panel-heading"><div><p class="eyebrow">MONEY FLOW</p><h2>Daily deposits and withdrawals</h2></div><span class="range-pill">Last 14 days / XAF</span></div>
+          <div id="daily-chart" class="daily-chart" aria-live="polite"></div>
+          <div class="chart-legend"><span><i class="legend-dot deposit-dot"></i>Deposits</span><span><i class="legend-dot withdrawal-dot"></i>Withdrawals</span><span id="daily-total" class="chart-total"></span></div>
+        </section>
+        <div class="dashboard-columns">
+          <section class="panel user-panel">
+            <div class="panel-heading user-panel-heading"><div><p class="eyebrow">ACCOUNT ACCESS</p><h2>Users</h2></div><form id="search-form" class="search"><input name="search" placeholder="Search email or name" aria-label="Search email or name" /><button class="button primary" type="submit">Search</button></form></div>
+            <div id="users" class="user-list"></div>
+            <div class="pagination"><button id="users-prev" class="page-button" type="button" aria-label="Previous user page">&#8249;</button><span id="users-page">Page 1 of 1</span><button id="users-next" class="page-button" type="button" aria-label="Next user page">&#8250;</button></div>
+          </section>
+          <section class="panel audit-panel"><div class="panel-heading"><div><p class="eyebrow">ADMIN HISTORY</p><h2>Recent actions</h2></div></div><div id="audit" class="list"></div></section>
+        </div>
+      </section>
     </main>
+    <dialog id="user-dialog" class="user-dialog" aria-labelledby="user-dialog-title">
+      <div class="dialog-heading"><div><p class="eyebrow">MEMBER PROFILE</p><h2 id="user-dialog-title">User details</h2><p id="user-dialog-subtitle" class="muted"></p></div><button id="close-user-dialog" class="dialog-close" type="button" aria-label="Close profile">&#215;</button></div>
+      <div id="user-profile" class="profile-content"></div>
+      <div class="history-heading"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h3>Transactions and history</h3></div></div>
+      <div id="user-history" class="user-history"></div>
+      <button id="history-more" class="button ghost history-more hidden" type="button">Load more history</button>
+    </dialog>
+    <div id="page-loading" class="page-loading hidden" role="status" aria-live="polite"><span class="spinner page-spinner" aria-hidden="true"></span><span>Signing in to your admin account...</span></div>
   </body>
 </html>

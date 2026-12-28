@@ -1,20 +1,24 @@
-# MY LIFE OS admin backend
+# MY LIFE OS admin portal
 
-This is a separate, service-role backend for trusted administrators. It verifies every bearer token with Supabase Auth and allows access only when the user's trusted `app_metadata.role` is `admin` or the user ID is listed in `ADMIN_USER_IDS`. Never put the service-role key in the web app or mobile app.
+The local admin portal sends authentication and admin requests to the Render API configured by `PUBLIC_API_URL`. It does not need or store a Supabase service-role key. The Render server verifies the admin's Supabase access token and uses its own server-side credentials for admin operations.
 
-## Setup
+## Run locally
 
-1. The backend reads Supabase connection values from `server/.env`, the same file used by the main API. Create `apps/admin/.env` from `.env.example` and set `ADMIN_USER_IDS` to your Supabase user UUID (or assign trusted `app_metadata.role=admin`). Supabase values in this file are optional overrides.
-2. Start it from the repository root with `npm run dev:admin`, or from `apps/admin` with `npm run dev`.
-3. Open `http://localhost:4100` for the standalone admin website. If no administrator exists yet, the sign-in page offers one-time first-admin setup. Enter the admin's name, email, and password; setup is limited to localhost and closes as soon as the account is created. The new account receives the trusted `app_metadata.role=admin` role and can then sign in normally.
+1. Set `PUBLIC_API_URL` in `server/.env` or `apps/admin/.env` to the Render API origin. The default is `https://lifeos-backend-gs37.onrender.com`.
+2. Start the portal from the repository root with `npm run dev:admin`, or from `apps/admin` with `npm run dev`.
+3. Open `http://localhost:4101` and sign in with an account that has `app_metadata.role=admin`.
 
-## Routes
+## Render API routes
 
-- `GET /health` — service health.
-- `GET /api/admin/overview` — counts for profiles and core planning and money records.
-- `GET /api/admin/users?page=1&perPage=50&search=` — paginated users and safe profile labels.
-- `GET /api/admin/users/:id` — one user's auth metadata and profile.
-- `PATCH /api/admin/users/:id/status` with `{ "status": "active" | "suspended" }` — reactivate or suspend sign-in; writes an audit entry.
-- `GET /api/admin/audit?limit=50` — recent administrator access actions.
+The Render server exposes protected admin routes under `/api/v1/admin`. Requests require a Supabase access token belonging to an admin account.
 
-The audit table migration is `supabase/migrations/20261228000001_admin_audit_logs.sql`.
+- `GET /api/v1/admin/overview`
+- `GET /api/v1/admin/users?page=1&perPage=50&search=`
+- `GET /api/v1/admin/users/:id`
+- `GET /api/v1/admin/users/:id/history?page=1&perPage=50`
+- `PATCH /api/v1/admin/users/:id/status` with `{ "status": "active" | "suspended" }`
+- `GET /api/v1/admin/audit?limit=50`
+
+The overview includes successful deposit and withdrawal totals, a 14-day volume breakdown, and fee income calculated at 0.5% per completed payment.
+
+Deploy the server changes to Render before using these routes; the local portal proxies through to the deployed API.
