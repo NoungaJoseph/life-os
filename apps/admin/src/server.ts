@@ -116,6 +116,10 @@ app.get('/api/admin/audit', (req, res) => {
   const limit = typeof req.query.limit === 'string' ? `?limit=${encodeURIComponent(req.query.limit)}` : '';
   void proxyAdmin(req, res, `/admin/audit${limit}`);
 });
+app.get('/api/admin/activity', (req, res) => {
+  const limit = typeof req.query.limit === 'string' ? `?limit=${encodeURIComponent(req.query.limit)}` : '';
+  void proxyAdmin(req, res, `/admin/activity${limit}`);
+});
 
 app.use((_req, res) => res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Admin route not found.' } }));
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

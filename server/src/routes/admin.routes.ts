@@ -193,3 +193,23 @@ adminRouter.get('/audit', asyncHandler(async (req, res) => {
   if (error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load admin history.');
   ok(res, data ?? []);
 }));
+
+adminRouter.get('/activity', asyncHandler(async (req, res) => {
+  const limit = z.coerce.number().int().min(1).max(100).default(50).parse(req.query.limit ?? 50);
+  const [transactions, payments, moneyAudit] = await Promise.all([
+    adminClient.from('transactions').select('id,kind,status,amount,currency,description,created_at,user_id').order('created_at', { ascending: false }).limit(limit),
+    adminClient.from('payment_requests').select('id,direction,status,amount,currency,provider,created_at,user_id').order('created_at', { ascending: false }).limit(limit),
+    adminClient.from('money_audit_log').select('id,action,entity_type,entity_id,created_at,user_id').order('created_at', { ascending: false }).limit(limit),
+  ]);
+  if (transactions.error || payments.error || moneyAudit.error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load platform activity.');
+  const rows = [
+    ...(transactions.data ?? []).map((row) => ({ ...row, record_type: 'transaction' as const })),
+    ...(payments.data ?? []).map((row) => ({ ...row, record_type: 'payment_request' as const })),
+    ...(moneyAudit.data ?? []).map((row) => ({ ...row, record_type: 'money_activity' as const, amount: null, currency: 'XAF' })),
+  ].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, limit);
+  const userIds = [...new Set(rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)))];
+  const profiles = userIds.length ? await adminClient.from('profiles').select('id,display_name,first_name,last_name').in('id', userIds) : { data: [], error: null };
+  if (profiles.error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load activity account names.');
+  const names = new Map((profiles.data ?? []).map((profile) => [profile.id, profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ')]));
+  ok(res, rows.map((row) => ({ ...row, user_name: row.user_id ? names.get(row.user_id) ?? null : null })));
+}));
