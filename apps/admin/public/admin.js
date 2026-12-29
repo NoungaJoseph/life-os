@@ -113,7 +113,6 @@
     try { if (view === 'overview') await loadOverview(); if (view === 'users') await loadUsers(activeUserSearch, currentUserPage); if (view === 'activity') await loadActivity(); if (view === 'audit') await loadAudit(); if (view === 'admin-profile') await loadAdminProfile(); if (view === 'settings') applySettings(); if (view === 'broadcast') $('broadcast-result').classList.add('hidden'); }
     catch (error) { showNotice(error.message, true); }
   }));
-  window.addEventListener('hashchange', () => { if (localStorage.getItem(tokenKey)) void restorePage(); });
   window.addEventListener('popstate', () => { if (localStorage.getItem(tokenKey)) void restorePage(); });
   $('profile-reload').addEventListener('click', async () => { try { await loadAdminProfile(); } catch (error) { showNotice(error.message, true); } });
   $('settings-form').addEventListener('submit', (event) => {
