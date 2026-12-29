@@ -97,6 +97,7 @@ app.get('/api/admin/bootstrap/status', (_req, res) => res.json({ success: true, 
 app.post('/api/admin/bootstrap', (_req, res) => res.status(410).json({ success: false, error: { code: 'BOOTSTRAP_DISABLED', message: 'Create administrator accounts through the Render backend.' } }));
 
 app.get('/api/admin/overview', (req, res) => void proxyAdmin(req, res, '/admin/overview'));
+app.get('/api/admin/me', (req, res) => void proxyAdmin(req, res, '/admin/me'));
 app.get('/api/admin/users', (req, res) => {
   const query = new URLSearchParams();
   for (const key of ['page', 'perPage', 'search']) {
@@ -120,6 +121,7 @@ app.get('/api/admin/activity', (req, res) => {
   const limit = typeof req.query.limit === 'string' ? `?limit=${encodeURIComponent(req.query.limit)}` : '';
   void proxyAdmin(req, res, `/admin/activity${limit}`);
 });
+app.post('/api/admin/broadcast', (req, res) => void proxyAdmin(req, res, '/admin/broadcast', 'POST', req.body));
 
 app.use((_req, res) => res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Admin route not found.' } }));
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

@@ -74,6 +74,17 @@ adminRouter.get('/overview', asyncHandler(async (_req, res) => {
   });
 }));
 
+adminRouter.get('/me', asyncHandler(async (req, res) => {
+  const id = req.userId!;
+  const [auth, profile] = await Promise.all([
+    adminClient.auth.admin.getUserById(id),
+    adminClient.from('profiles').select('id,display_name,first_name,last_name,phone,timezone,created_at').eq('id', id).maybeSingle(),
+  ]);
+  if (auth.error) throw new AppError(502, 'ADMIN_AUTH_UNAVAILABLE', 'Could not load the administrator account.');
+  if (profile.error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load the administrator profile.');
+  ok(res, { id, email: auth.data.user?.email ?? null, created_at: auth.data.user?.created_at ?? null, last_sign_in_at: auth.data.user?.last_sign_in_at ?? null, profile: profile.data });
+}));
+
 adminRouter.get('/users', asyncHandler(async (req, res) => {
   const page = pageSchema.parse(req.query.page ?? 1);
   const perPage = z.coerce.number().int().min(1).max(100).default(20).parse(req.query.perPage ?? 20);
@@ -212,4 +223,34 @@ adminRouter.get('/activity', asyncHandler(async (req, res) => {
   if (profiles.error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load activity account names.');
   const names = new Map((profiles.data ?? []).map((profile) => [profile.id, profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ')]));
   ok(res, rows.map((row) => ({ ...row, user_name: row.user_id ? names.get(row.user_id) ?? null : null })));
+}));
+
+adminRouter.post('/broadcast', asyncHandler(async (req, res) => {
+  const body = z.object({ title: z.string().trim().min(1).max(80), body: z.string().trim().min(1).max(240) }).strict().parse(req.body);
+  const [tokens, preferences] = await Promise.all([
+    adminClient.from('push_tokens').select('user_id,token'),
+    adminClient.from('notification_preferences').select('user_id,push_enabled'),
+  ]);
+  if (tokens.error || preferences.error) throw new AppError(500, 'ADMIN_QUERY_FAILED', 'Could not load broadcast recipients.');
+  const disabled = new Set((preferences.data ?? []).filter((row) => row.push_enabled === false).map((row) => row.user_id));
+  const recipients = [...new Set((tokens.data ?? []).filter((row) => !disabled.has(row.user_id)).map((row) => row.token))];
+  let accepted = 0;
+  for (let offset = 0; offset < recipients.length; offset += 100) {
+    let response: Response;
+    try {
+      response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(recipients.slice(offset, offset + 100).map((to) => ({ to, title: body.title, body: body.body, sound: 'default', data: { kind: 'admin_broadcast' } }))),
+      });
+    } catch { throw new AppError(502, 'BROADCAST_UNAVAILABLE', 'Could not reach the push notification service.'); }
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(result?.data)) throw new AppError(502, 'BROADCAST_FAILED', 'The push notification service could not accept the broadcast.');
+    accepted += result.data.filter((ticket: { status?: string }) => ticket.status === 'ok').length;
+  }
+  const audit = await adminClient.from('admin_audit_logs').insert({
+    admin_user_id: req.userId, action: 'broadcast.sent', target_user_id: null,
+    details: { title: body.title, recipient_count: recipients.length, accepted_count: accepted },
+  });
+  if (audit.error) throw new AppError(500, 'ADMIN_AUDIT_FAILED', 'The broadcast was sent, but its audit entry could not be saved.');
+  ok(res, { recipient_count: recipients.length, accepted_count: accepted });
 }));

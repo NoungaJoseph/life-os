@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#17392f" />
     <title>MY LIFE OS - Admin</title>
-    <link rel="stylesheet" href="/assets/admin.css?v=admin-pages-v2" />
-    <script src="/assets/admin.js?v=admin-pages-v2" defer></script>
+    <link rel="stylesheet" href="/assets/admin.css?v=admin-pages-v3" />
+    <script src="/assets/admin.js?v=admin-pages-v3" defer></script>
   </head>
   <body>
     <div id="app-frame" class="app-frame">
@@ -18,6 +18,9 @@
           <button class="side-link" type="button" data-view="users"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.4 3.4 0 0 1 0 6.6M17 14a5.5 5.5 0 0 1 4.2 5.4"/></svg><span>User accounts</span></button>
           <button class="side-link" type="button" data-view="activity"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Admin activity</span></button>
           <button class="side-link" type="button" data-view="audit"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1ZM14.5 4v4h4M9 12h7M9 16h7"/></svg><span>Audit</span></button>
+          <button class="side-link" type="button" data-view="broadcast"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l9 4V6l-9 4H4ZM7 14l1.5 5h3L10 15M18 9a4 4 0 0 1 0 6"/></svg><span>Broadcast</span></button>
+          <button class="side-link" type="button" data-view="settings"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.1 1.9-2 3.5-2.2-.3a7.7 7.7 0 0 1-1.8 1l-.8 2h-4l-.8-2a7.7 7.7 0 0 1-1.8-1l-2.2.3-2-3.5 1.1-1.9a7.6 7.6 0 0 1 0-2.1l-1.1-1.9 2-3.5 2.2.3a7.7 7.7 0 0 1 1.8-1l.8-2h4l.8 2a7.7 7.7 0 0 1 1.8 1l2.2-.3 2 3.5-1.1 1.9a7.6 7.6 0 0 1 0 2.1Z"/></svg><span>Settings</span></button>
+          <button class="side-link" type="button" data-view="admin-profile"><svg class="side-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span>Profile</span></button>
         </nav>
         <div class="sidebar-bottom">
           <div class="sidebar-account"><span id="sidebar-avatar" class="sidebar-avatar">A</span><span class="sidebar-account-copy"><strong>Administrator</strong><small id="sidebar-email">Signed in</small></span></div>
@@ -70,6 +73,9 @@
           </section>
           <section id="activity-page" class="page-view hidden"><div class="dashboard-heading"><div><p class="eyebrow">PLATFORM EVENTS</p><h1>Admin activity</h1><p class="muted">Recent payment and transaction activity from the live platform.</p></div></div><div id="activity" class="activity-list"></div></section>
           <section id="audit-page" class="page-view hidden"><div class="dashboard-heading"><div><p class="eyebrow">ADMIN HISTORY</p><h1>Audit</h1><p class="muted">Recorded administrator actions and account changes.</p></div></div><div id="audit" class="audit-list"></div></section>
+          <section id="settings-page" class="page-view hidden"><div class="dashboard-heading"><div><p class="eyebrow">WORKSPACE PREFERENCES</p><h1>Settings</h1><p class="muted">Choose how this admin workspace opens and refreshes.</p></div></div><form id="settings-form" class="settings-form"><label>Default page after sign in<select name="default_view"><option value="overview">Overview</option><option value="users">User accounts</option><option value="activity">Admin activity</option><option value="audit">Audit</option><option value="broadcast">Broadcast</option></select></label><label>Automatic data refresh<select name="refresh_interval"><option value="0">Off</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="300">Every 5 minutes</option></select></label><div class="settings-actions"><button class="button primary" type="submit">Save settings</button><span id="settings-saved" class="muted" role="status"></span></div></form></section>
+          <section id="admin-profile-page" class="page-view hidden"><div class="dashboard-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Profile</h1><p class="muted">Your signed-in administrator account.</p></div><button id="profile-reload" class="button refresh-button" type="button">Refresh profile</button></div><div id="admin-profile" class="profile-content"><div class="profile-loading"><span class="spinner"></span>Loading administrator profile…</div></div></section>
+          <section id="broadcast-page" class="page-view hidden"><div class="dashboard-heading"><div><p class="eyebrow">MEMBER COMMUNICATION</p><h1>Broadcast</h1><p class="muted">Send a push announcement to members who have enabled notifications.</p></div></div><form id="broadcast-form" class="broadcast-form"><label>Announcement title<input name="title" maxlength="80" required placeholder="A short title" /></label><label>Message<textarea name="body" maxlength="240" rows="5" required placeholder="Write your announcement"></textarea></label><p class="broadcast-hint">The announcement will go to active push tokens for members who have not disabled push notifications.</p><button class="button primary" type="submit"><span class="spinner button-spinner hidden" aria-hidden="true"></span><span class="button-label">Send broadcast</span></button><p id="broadcast-result" class="notice hidden" role="status"></p></form></section>
         </section>
       </main>
     </div>

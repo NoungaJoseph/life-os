@@ -3,7 +3,7 @@
   const emailKey = 'mylifeos-admin-email';
   const $ = (id) => document.getElementById(id);
   const login = $('login'); const consoleView = $('console'); const signout = $('signout'); const loginForm = $('login-form'); const appFrame = $('app-frame');
-  let historyPage = 0; let historyUserId = ''; let currentUserPage = 1; let lastUserPage = 1; let activeUserSearch = ''; let currentView = 'overview';
+  let historyPage = 0; let historyUserId = ''; let currentUserPage = 1; let lastUserPage = 1; let activeUserSearch = ''; let currentView = 'overview'; let refreshTimer = null;
   const showNotice = (message, bad = false) => { const node = $('notice'); node.textContent = message; node.classList.toggle('bad', bad); node.classList.remove('hidden'); };
   const hideNotice = () => $('notice').classList.add('hidden');
   async function request(path, options = {}) {
@@ -18,14 +18,16 @@
   const number = (value) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value) || 0);
   const money = (value) => `${number(value)} XAF`;
   function accountName(user) { const profile = user.profile ?? {}; return profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || user.email || user.id; }
-  function activateView(name) {
+  function activateView(name, options = {}) {
     currentView = name; document.querySelectorAll('.page-view').forEach((page) => page.classList.toggle('hidden', page.id !== `${name}-page`));
-    document.querySelectorAll('.side-link[data-view]').forEach((link) => link.classList.toggle('is-active', link.dataset.view === name));
+    const selectedNav = name === 'profile' ? 'users' : name;
+    document.querySelectorAll('.side-link[data-view]').forEach((link) => link.classList.toggle('is-active', link.dataset.view === selectedNav));
+    if (!options.skipHash) { const route = name === 'profile' && historyUserId ? `profile/${encodeURIComponent(historyUserId)}` : name; if (location.hash.slice(1) !== route) history.pushState(null, '', `#${route}`); }
     appFrame.classList.remove('is-sidebar-open'); $('sidebar-toggle').setAttribute('aria-expanded', 'false'); $('sidebar-toggle').setAttribute('aria-label', 'Open navigation'); hideNotice();
   }
   async function signIn(email, password) {
     const data = await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }); localStorage.setItem(tokenKey, data.access_token); localStorage.setItem(emailKey, data.email); setSidebarUser(data.email);
-    appFrame.classList.add('is-authenticated'); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); await loadOverview();
+    appFrame.classList.add('is-authenticated'); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); await restorePage();
   }
   async function loadOverview() {
     const button = $('refresh'); button.disabled = true; button.classList.add('is-loading');
@@ -47,6 +49,24 @@
     return `<article class="activity-item"><span class="activity-mark ${safeText(item.direction || item.kind || 'neutral')}">${payment && item.direction === 'withdrawal' || item.kind === 'withdrawal' ? '↑' : '↓'}</span><span class="activity-copy"><strong>${safeText(title)}</strong><small>${safeText(detail)}</small></span><span class="activity-amount">${item.amount === null || item.amount === undefined ? '' : safeText(money(item.amount))}</span><time>${safeText(dateTime(item.created_at))}</time></article>`;
   }
   async function loadActivity() { const rows = await request('/api/admin/activity?limit=100'); $('activity').innerHTML = rows.length ? rows.map(renderActivity).join('') : '<p class="empty-state">No platform activity recorded yet.</p>'; }
+  async function loadAdminProfile() {
+    const data = await request('/api/admin/me'); const profile = data.profile ?? {}; const name = profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || data.email || 'Administrator';
+    $('admin-profile').innerHTML = `<div class="profile-overview"><div class="profile-avatar">${safeText(name.trim()[0]?.toUpperCase() || 'A')}</div><div><strong>${safeText(name)}</strong><span class="state">Administrator</span><p>${safeText(data.email || 'No email address')}</p><p>Last sign in ${safeText(dateTime(data.last_sign_in_at))}</p></div></div><div class="profile-facts"><div><span>Email</span><strong>${safeText(data.email || '—')}</strong></div><div><span>Phone</span><strong>${safeText(profile.phone || '—')}</strong></div><div><span>Timezone</span><strong>${safeText(profile.timezone || '—')}</strong></div><div><span>Account created</span><strong>${safeText(dateTime(data.created_at))}</strong></div></div><p class="profile-id">Admin ID <code>${safeText(data.id)}</code></p>`;
+  }
+  function readSettings() { try { return { default_view: 'overview', refresh_interval: '0', ...JSON.parse(localStorage.getItem('mylifeos-admin-settings') || '{}') }; } catch { return { default_view: 'overview', refresh_interval: '0' }; } }
+  function applySettings() {
+    const settings = readSettings(); const form = $('settings-form'); form.elements.default_view.value = settings.default_view; form.elements.refresh_interval.value = settings.refresh_interval;
+    if (refreshTimer) clearInterval(refreshTimer); const seconds = Number(settings.refresh_interval); if (seconds > 0) refreshTimer = setInterval(() => { void refreshCurrentPage(); }, seconds * 1000);
+  }
+  async function refreshCurrentPage() {
+    try { if (currentView === 'overview') await loadOverview(); else if (currentView === 'users') await loadUsers(activeUserSearch, currentUserPage); else if (currentView === 'activity') await loadActivity(); else if (currentView === 'audit') await loadAudit(); else if (currentView === 'profile') { await request(`/api/admin/users/${encodeURIComponent(historyUserId)}`).then(renderProfile); await loadUserHistory(1); } else if (currentView === 'admin-profile') await loadAdminProfile(); }
+    catch (error) { showNotice(error.message, true); }
+  }
+  async function restorePage() {
+    const route = decodeURIComponent(location.hash.slice(1)); const profileMatch = route.match(/^profile\/([0-9a-f-]+)$/i); const saved = readSettings(); const view = ['overview', 'users', 'activity', 'audit', 'broadcast', 'settings', 'admin-profile'].includes(route) ? route : saved.default_view;
+    if (profileMatch) { historyUserId = profileMatch[1]; activateView('profile', { skipHash: true }); try { renderProfile(await request(`/api/admin/users/${encodeURIComponent(historyUserId)}`)); await loadUserHistory(1); } catch (error) { showNotice(error.message, true); } }
+    else { activateView(view, { skipHash: true }); await refreshCurrentPage(); if (view === 'settings') applySettings(); if (view === 'broadcast') $('broadcast-result').classList.add('hidden'); }
+  }
   function renderProfile(data) {
     const profile = data.profile ?? {}; const wallet = data.wallet; const title = profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || data.email || 'User profile';
     $('profile-title').textContent = title; $('profile-subtitle').textContent = data.email || 'No email address'; const status = $('profile-status'); status.hidden = false; status.textContent = data.suspended ? 'Reactivate account' : 'Suspend account'; status.className = `button ${data.suspended ? 'primary' : 'danger'}`; status.dataset.user = data.id; status.dataset.suspended = String(data.suspended);
@@ -89,10 +109,25 @@
   $('users').addEventListener('click', async (event) => { const profileButton = event.target.closest('button[data-profile]'); if (profileButton) { await openUser(profileButton.dataset.profile); return; } const button = event.target.closest('button[data-user]'); if (button) await changeStatus(button); });
   $('profile-status').addEventListener('click', (event) => void changeStatus(event.currentTarget));
   document.querySelectorAll('.side-link[data-view]').forEach((link) => link.addEventListener('click', async () => {
-    const view = link.dataset.view; activateView(view); try { if (view === 'overview') await loadOverview(); if (view === 'users') await loadUsers(activeUserSearch, currentUserPage); if (view === 'activity') await loadActivity(); if (view === 'audit') await loadAudit(); } catch (error) { showNotice(error.message, true); }
+    const view = link.dataset.view; activateView(view);
+    try { if (view === 'overview') await loadOverview(); if (view === 'users') await loadUsers(activeUserSearch, currentUserPage); if (view === 'activity') await loadActivity(); if (view === 'audit') await loadAudit(); if (view === 'admin-profile') await loadAdminProfile(); if (view === 'settings') applySettings(); if (view === 'broadcast') $('broadcast-result').classList.add('hidden'); }
+    catch (error) { showNotice(error.message, true); }
   }));
+  window.addEventListener('hashchange', () => { if (localStorage.getItem(tokenKey)) void restorePage(); });
+  window.addEventListener('popstate', () => { if (localStorage.getItem(tokenKey)) void restorePage(); });
+  $('profile-reload').addEventListener('click', async () => { try { await loadAdminProfile(); } catch (error) { showNotice(error.message, true); } });
+  $('settings-form').addEventListener('submit', (event) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const settings = { default_view: String(form.get('default_view')), refresh_interval: String(form.get('refresh_interval')) }; localStorage.setItem('mylifeos-admin-settings', JSON.stringify(settings)); applySettings(); $('settings-saved').textContent = 'Saved'; setTimeout(() => { $('settings-saved').textContent = ''; }, 2500);
+  });
+  $('broadcast-form').addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const title = String(form.get('title') || '').trim(); const body = String(form.get('body') || '').trim(); if (!window.confirm(`Send “${title}” to members who enabled push notifications?`)) return;
+    const button = event.currentTarget.querySelector('button[type="submit"]'); button.disabled = true; button.querySelector('.button-label').textContent = 'Sending…'; button.querySelector('.button-spinner').classList.remove('hidden'); $('broadcast-result').classList.add('hidden');
+    try { const result = await request('/api/admin/broadcast', { method: 'POST', body: JSON.stringify({ title, body }) }); $('broadcast-result').textContent = `Push service accepted ${number(result.accepted_count)} of ${number(result.recipient_count)} device notifications.`; $('broadcast-result').classList.remove('hidden', 'bad'); $('broadcast-form').reset(); }
+    catch (error) { $('broadcast-result').textContent = error.message; $('broadcast-result').classList.remove('hidden'); $('broadcast-result').classList.add('bad'); }
+    finally { button.disabled = false; button.querySelector('.button-label').textContent = 'Send broadcast'; button.querySelector('.button-spinner').classList.add('hidden'); }
+  });
   $('sidebar-toggle').addEventListener('click', () => { const open = !appFrame.classList.contains('is-sidebar-open'); appFrame.classList.toggle('is-sidebar-open', open); $('sidebar-toggle').setAttribute('aria-expanded', String(open)); $('sidebar-toggle').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation'); });
   $('sidebar-backdrop').addEventListener('click', () => { appFrame.classList.remove('is-sidebar-open'); $('sidebar-toggle').setAttribute('aria-expanded', 'false'); $('sidebar-toggle').setAttribute('aria-label', 'Open navigation'); });
   void request('/api/admin/bootstrap/status').then((status) => { if (status.available) $('show-bootstrap').classList.remove('hidden'); }).catch(() => { $('show-bootstrap').classList.add('hidden'); });
-  if (localStorage.getItem(tokenKey)) { appFrame.classList.add('is-authenticated'); setSidebarUser(localStorage.getItem(emailKey)); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); void loadOverview(); }
+  if (localStorage.getItem(tokenKey)) { appFrame.classList.add('is-authenticated'); setSidebarUser(localStorage.getItem(emailKey)); login.classList.add('hidden'); consoleView.classList.remove('hidden'); signout.classList.remove('hidden'); applySettings(); void restorePage(); }
 })();
