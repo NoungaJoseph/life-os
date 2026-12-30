@@ -13,7 +13,7 @@ export const formsEn = {
   newHabit: {
     title: 'New habit', subtitle: 'Small and repeatable beats big and occasional', habit: 'Habit', habitPlaceholder: 'e.g. Read for 20 minutes',
     often: 'How often?', timesPerWeek: 'Times per week', timesPerMonth: 'Times per month', preferredTime: 'Preferred time (optional)',
-    area: 'Life area (optional)', noArea: 'No life area', why: 'Why does it matter? (optional)', create: 'Create habit',
+    area: 'Life area (optional)', noArea: 'No life area', why: 'Why does it matter? (optional)', create: 'Create habit', editTitle: 'Edit habit', saveChanges: 'Save changes', delete: 'Delete permanently', deleteTitle: 'Delete this habit?', deleteConfirm: 'This permanently deletes the habit and its completion history.',
     freq: { daily: 'Every day', weekdays: 'Weekdays', custom: 'Pick days', weekly: 'Weekly', monthly: 'Monthly' },
     days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
     errors: { name: 'Name your habit', time: 'Use 24-hour time like 07:30', pickDay: 'Pick at least one day.' },
@@ -145,6 +145,7 @@ export const formsFr: typeof formsEn = {
     title: 'Nouvelle habitude', subtitle: 'Petit et régulier vaut mieux que grand et occasionnel', habit: 'Habitude', habitPlaceholder: 'ex. Lire 20 minutes',
     often: 'À quelle fréquence ?', timesPerWeek: 'Fois par semaine', timesPerMonth: 'Fois par mois', preferredTime: 'Heure préférée (facultatif)',
     area: 'Domaine de vie (facultatif)', noArea: 'Aucun domaine de vie', why: 'Pourquoi est-ce important ? (facultatif)', create: "Créer l'habitude",
+    editTitle: "Modifier l'habitude", saveChanges: 'Enregistrer les modifications', delete: 'Supprimer definitivement', deleteTitle: "Supprimer cette habitude ?", deleteConfirm: "Cette action supprime l'habitude et son historique de suivi.",
     freq: { daily: 'Tous les jours', weekdays: 'En semaine', custom: 'Choisir les jours', weekly: 'Chaque semaine', monthly: 'Chaque mois' },
     days: { mon: 'Lun', tue: 'Mar', wed: 'Mer', thu: 'Jeu', fri: 'Ven', sat: 'Sam', sun: 'Dim' },
     errors: { name: 'Nommez votre habitude', time: "Utilisez l'heure au format 24 h, par exemple 07:30", pickDay: 'Choisissez au moins un jour.' },

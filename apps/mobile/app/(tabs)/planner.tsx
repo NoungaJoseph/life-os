@@ -339,6 +339,9 @@ export default function Planner() {
                   <Check checked={h.stats.completed_today} label={tr('home.habitLabel', { name: h.name })} onPress={() => toggleHabit.mutate({ id: h.id, date, done: !h.stats.completed_today })} />
                   <Text style={{ flex: 1 }}>{h.name}</Text>
                   {h.stats.streak > 0 ? <Text size="xs" muted>{tr(`domain.unit_${h.stats.streak_unit}`, { count: h.stats.streak })}</Text> : null}
+                  <Press onPress={() => router.push({ pathname: '/new-habit', params: { id: h.id } })} label={tr('planner.editHabit', { name: h.name })}>
+                    <Ionicons name="create-outline" size={19} color={t.primary} />
+                  </Press>
                   <Press onPress={() => Alert.alert(tr('planner.removeHabitTitle'), tr('planner.removeHabitConfirm', { name: h.name }), [
                     { text: tr('common.cancel'), style: 'cancel' },
                     { text: tr('planner.removeHabit'), style: 'destructive', onPress: () => {

@@ -75,7 +75,7 @@ export const tabsEn = {
       twoDaysTitle: 'Upcoming in 2 days', twoDaysBody: 'Reminder: “{{title}}” is in 2 days.',
       oneDayTitle: 'Event tomorrow', oneDayBody: 'Reminder: “{{title}}” is tomorrow.',
     },
-    habits: 'Habits', newHabit: 'New habit', removeHabit: 'Remove habit', removeHabitTitle: 'Remove this habit?', removeHabitConfirm: '“{{name}}” will be removed from your active habits.', noHabitsTitle: 'No habits today', noHabitsBody: 'Create a habit to build a routine.',
+    habits: 'Habits', newHabit: 'New habit', editHabit: 'Edit {{name}}', removeHabit: 'Remove habit', removeHabitTitle: 'Remove this habit?', removeHabitConfirm: '“{{name}}” will be removed from your active habits.', noHabitsTitle: 'No habits today', noHabitsBody: 'Create a habit to build a routine.',
   },
   areas: {
     title: 'Life areas', subtitle: 'Five pillars, ten areas, one balanced life', loadError: 'Could not load your life areas.',
@@ -228,7 +228,7 @@ export const tabsFr: typeof tabsEn = {
       twoDaysTitle: 'Dans 2 jours', twoDaysBody: 'Rappel : « {{title}} » a lieu dans 2 jours.',
       oneDayTitle: 'Événement demain', oneDayBody: 'Rappel : « {{title}} » est prévu demain.',
     },
-    habits: 'Habitudes', newHabit: 'Nouvelle habitude', removeHabit: 'Supprimer l’habitude', removeHabitTitle: 'Supprimer cette habitude ?', removeHabitConfirm: '« {{name}} » sera retirée de vos habitudes actives.', noHabitsTitle: "Aucune habitude aujourd'hui", noHabitsBody: 'Créez une habitude pour bâtir une routine.',
+    habits: 'Habitudes', newHabit: 'Nouvelle habitude', editHabit: 'Modifier {{name}}', removeHabit: 'Supprimer l’habitude', removeHabitTitle: 'Supprimer cette habitude ?', removeHabitConfirm: '« {{name}} » sera retirée de vos habitudes actives.', noHabitsTitle: "Aucune habitude aujourd'hui", noHabitsBody: 'Créez une habitude pour bâtir une routine.',
   },
   preferences: { title: 'Préférences', subtitle: 'Choisissez votre devise et la langue de l’application', regional: 'Paramètres régionaux', regionalHint: 'Ces choix déterminent comment les informations s’affichent.', chooseCurrency: 'Choisir une devise', chooseLanguage: 'Choisir une langue', saveChanges: 'Enregistrer les modifications', note: 'La langue choisie s’applique immédiatement après l’enregistrement.' },
   analysis: { subtitle: 'Objectifs, tendances et prochaines étapes utiles', overview: 'Votre progression en bref', overviewBody: '{{momentum}} % d’élan sur {{count}} objectifs actifs', goalsTitle: 'Progression des objectifs', allInsights: 'Autres analyses', noInsights: 'Aucune nouvelle analyse pour le moment.', reports: 'Ouvrir les rapports', loadError: 'Impossible de charger votre analyse.' },

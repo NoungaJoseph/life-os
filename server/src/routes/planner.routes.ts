@@ -125,6 +125,13 @@ plannerRouter.get('/habits', asyncHandler(async (req, res) => {
   ok(res, data);
 }));
 
+plannerRouter.get('/habits/:id', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await req.db!.from('habits').select('*').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+  if (error) throw db500(error.message);
+  if (!data) throw notFound('Habit not found');
+  ok(res, data);
+}));
+
 plannerRouter.post('/habits', validate(createHabitSchema), asyncHandler(async (req, res) => {
   await assertOwned(req.db!, 'goals', req.body.goal_id, req.userId!, 'Goal');
   if (['custom'].includes(req.body.frequency) && !req.body.days_of_week?.length) {
@@ -144,6 +151,13 @@ plannerRouter.patch('/habits/:id', validate(uuidParam, 'params'), validate(updat
   if (error) throw db500(error.message);
   if (!data) throw notFound('Habit not found');
   ok(res, data);
+}));
+
+plannerRouter.delete('/habits/:id', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await req.db!.from('habits').delete().eq('id', req.params.id).eq('user_id', req.userId!).select('id').maybeSingle();
+  if (error) throw db500(error.message);
+  if (!data) throw notFound('Habit not found');
+  ok(res, { deleted: true });
 }));
 
 // Mark a habit done / not done for a calendar date (idempotent)
