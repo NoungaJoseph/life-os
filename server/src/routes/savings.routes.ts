@@ -16,15 +16,15 @@ export const savingsRouter = Router();
 
 const goalBody = z.object({
   name: z.string().trim().min(2).max(100),
-  kind: z.enum(['goal', 'insurance']).optional(),
+  kind: z.enum(['goal', 'insurance', 'personal_fund']).optional(),
   target_amount: z.number().int().positive().max(100_000_000).optional(),
   contribution_amount: z.number().int().positive().max(10_000_000).optional(),
   frequency: z.enum(['daily', 'weekly', 'monthly']).optional(),
   target_date: isoDate.optional(),
   locked_until: isoDate.optional(),
 }).strict().superRefine((body, ctx) => {
-  if (body.kind === 'insurance') {
-    if (!body.contribution_amount) ctx.addIssue({ code: 'custom', path: ['contribution_amount'], message: 'Monthly contribution is required for insurance' });
+  if (body.kind === 'insurance' || body.kind === 'personal_fund') {
+    if (!body.contribution_amount) ctx.addIssue({ code: 'custom', path: ['contribution_amount'], message: 'A planned contribution is required for this fund' });
   } else if (!body.target_amount) {
     ctx.addIssue({ code: 'custom', path: ['target_amount'], message: 'Target amount is required' });
   }
@@ -105,6 +105,11 @@ savingsRouter.get('/savings', asyncHandler(async (req, res) => {
 
 savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req, res) => {
   const uid = req.userId!;
+  if (req.body.kind === 'personal_fund') {
+    const existing = await adminClient.from('personal_savings_goals').select('id').eq('user_id', uid).eq('kind', 'personal_fund').maybeSingle();
+    if (existing.error) throw new AppError(500, 'SAVINGS_ERROR', 'Could not check for an existing personal fund.');
+    if (existing.data) throw new AppError(409, 'PERSONAL_FUND_EXISTS', 'You already have a personal fund.');
+  }
   const { wallet } = await walletContext(uid, 'sandbox');
   const goalId = randomUUID();
   const contributionAmount = req.body.contribution_amount ?? Math.max(1, Math.round(Number(req.body.target_amount ?? 1000) / 10));
@@ -118,7 +123,7 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
       code: `savings-goal:${goalId}`,
       kind: 'savings_goal',
       currency: 'XAF',
-      locked: req.body.kind !== 'insurance',
+      locked: req.body.kind === 'goal',
       metadata: { goal_id: goalId },
     })
     .select('id')
@@ -143,6 +148,45 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
     .single();
   if (goal.error) throw new AppError(500, 'SAVINGS_ERROR', goal.error.message);
   created(res, buildSavingsGoalView(goal.data, 0));
+}));
+
+savingsRouter.get('/savings/withdrawal-requests', asyncHandler(async (req, res) => {
+  const goalId = typeof req.query.goal_id === 'string' ? z.string().uuid().parse(req.query.goal_id) : null;
+  let query = adminClient.from('personal_savings_withdrawal_requests')
+    .select('id,user_id,goal_id,amount,reason,status,requested_at,available_at,completed_at,cancelled_at,transaction_id')
+    .eq('user_id', req.userId!).order('requested_at', { ascending: false }).limit(100);
+  if (goalId) query = query.eq('goal_id', goalId);
+  const { data, error } = await query;
+  if (error) throw new AppError(500, 'SAVINGS_ERROR', 'Could not load withdrawal requests.');
+  ok(res, data ?? []);
+}));
+
+savingsRouter.post('/savings/goals/:id/withdrawal-requests', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const body = z.object({ amount: z.number().int().positive().max(100_000_000), reason: z.string().trim().max(300).optional() }).strict().parse(req.body);
+  const goal = await adminClient.from('personal_savings_goals').select('kind').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+  if (goal.error) throw new AppError(500, 'SAVINGS_ERROR', 'Could not load the savings fund.');
+  if (!goal.data || !['insurance', 'personal_fund'].includes(goal.data.kind)) throw badRequest('Withdrawal requests are not available for this savings goal');
+  if (goal.data.kind === 'insurance' && !body.reason) throw badRequest('A reason is required for an insurance withdrawal');
+  const { data, error } = await adminClient.rpc('request_personal_savings_withdrawal', {
+    p_user: req.userId!, p_goal: req.params.id, p_amount: body.amount, p_key: moneyKey(req), p_reason: body.reason ?? null,
+  });
+  if (error) {
+    const insufficient = /insufficient/i.test(error.message);
+    throw new AppError(insufficient ? 409 : 400, insufficient ? 'INSUFFICIENT_FUNDS' : 'SAVINGS_ERROR', error.message);
+  }
+  created(res, data);
+}));
+
+savingsRouter.post('/savings/withdrawal-requests/:id/cancel', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await adminClient.rpc('cancel_personal_savings_withdrawal', { p_user: req.userId!, p_request: req.params.id });
+  if (error) throw new AppError(409, 'WITHDRAWAL_REQUEST_ERROR', error.message);
+  ok(res, data);
+}));
+
+savingsRouter.post('/savings/withdrawal-requests/:id/complete', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
+  const { data, error } = await adminClient.rpc('complete_personal_savings_withdrawal', { p_user: req.userId!, p_request: req.params.id });
+  if (error) throw new AppError(409, 'WITHDRAWAL_REQUEST_ERROR', error.message);
+  ok(res, data);
 }));
 
 savingsRouter.delete('/savings/goals/:id', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
@@ -171,6 +215,9 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
     if (goalInfo?.error) throw new AppError(500, 'SAVINGS_ERROR', goalInfo.error.message);
     if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.reason?.trim()) {
       throw badRequest('A reason is required for an insurance withdrawal');
+    }
+    if ((action === 'withdraw_goal' || action === 'release') && ['insurance', 'personal_fund'].includes(goalInfo?.data?.kind ?? '')) {
+      throw new AppError(409, 'WITHDRAWAL_REQUEST_REQUIRED', 'Request a withdrawal and wait 3 days before moving this money to your wallet.');
     }
     if (needsGoal && !goalInfo?.data) throw badRequest('Savings goal not found');
     const { data, error } = await adminClient.rpc('move_personal_savings', {

@@ -122,7 +122,8 @@ export default function Savings() {
   }
 
   const s = q.data;
-  const regularGoals = s.goals.filter((g) => g.kind !== 'insurance');
+  const regularGoals = s.goals.filter((g) => g.kind === 'goal');
+  const personalFund = s.goals.find((g) => g.kind === 'personal_fund');
   const quickDates = [
     { key: 'quick1m', date: addDays(today, 30) },
     { key: 'quick2m', date: addDays(today, 60) },
@@ -152,6 +153,13 @@ export default function Savings() {
           />
         ) : null}
         <ErrorText message={returnLegacy.error ? errorMessage(returnLegacy.error, t) : null} />
+      </Card>
+
+      <Card className="gap-2.5">
+        <Text weight="700">{t('savings.personalFund')}</Text>
+        <Text size="sm" muted>{personalFund ? `${formatNumber(personalFund.balance)} FCFA · ${t('savings.weeklyPlan', { amount: formatNumber(personalFund.contribution_amount) })}` : t('savings.personalFundHint')}</Text>
+        <Text size="xs" muted>{t('savings.withdrawalDelayHint')}</Text>
+        <Button title={t(personalFund ? 'savings.openPersonalFund' : 'savings.setupPersonalFund')} variant="ghost" icon="wallet-outline" onPress={() => router.push('/personal-fund')} />
       </Card>
 
       <SectionHeader title={t('savings.goals')} action={t('savings.newGoal')} onAction={() => setCreating(!creating)} />
