@@ -36,6 +36,7 @@ const moveBody = z.object({
   amount: z.number().int().positive().max(100_000_000),
   goal_id: z.string().uuid().optional(),
   reason: z.string().trim().max(300).optional(),
+  withdrawal_percent: z.union([z.literal(25), z.literal(50), z.literal(75)]).optional(),
 }).strict();
 
 const moneyKey = (req: any) => {
@@ -214,6 +215,9 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
     if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.reason?.trim()) {
       throw badRequest('A reason is required for an insurance withdrawal');
     }
+    if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.withdrawal_percent) {
+      throw badRequest('Choose 25%, 50%, or 75% for this insurance withdrawal');
+    }
     if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'personal_fund') {
       throw new AppError(409, 'WITHDRAWAL_REQUEST_REQUIRED', 'Request a withdrawal and wait for its release date before moving this money to your wallet.');
     }
@@ -223,7 +227,7 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
     if (needsGoal && !goalInfo?.data) throw badRequest('Savings goal not found');
     const rpc = action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' ? 'withdraw_insurance_with_cap' : 'move_personal_savings';
     const rpcArgs = rpc === 'withdraw_insurance_with_cap'
-      ? { p_user: req.userId!, p_goal: req.body.goal_id, p_amount: req.body.amount, p_key: moneyKey(req), p_reason: req.body.reason?.trim() ?? '' }
+      ? { p_user: req.userId!, p_goal: req.body.goal_id, p_amount: req.body.amount, p_percent: req.body.withdrawal_percent, p_key: moneyKey(req), p_reason: req.body.reason?.trim() ?? '' }
       : { p_user: req.userId!, p_goal: req.body.goal_id ?? null, p_action: action, p_amount: req.body.amount, p_key: moneyKey(req), p_reason: req.body.reason?.trim() ?? null };
     const { data, error } = await adminClient.rpc(rpc, rpcArgs);
     if (error) {

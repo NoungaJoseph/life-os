@@ -18,8 +18,8 @@ export default function InsuranceScreen() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [monthly, setMonthly] = useState('');
-  const [maxPercent, setMaxPercent] = useState('50');
   const [amount, setAmount] = useState('');
+  const [withdrawPercent, setWithdrawPercent] = useState('50');
   const [reason, setReason] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [action, setAction] = useState<'contribute' | 'withdraw_goal'>('contribute');
@@ -35,18 +35,19 @@ export default function InsuranceScreen() {
     mutationFn: () => {
       const contribution = parseMoneyInput(monthly);
       if (!name.trim() || !Number.isSafeInteger(contribution) || contribution <= 0) throw new Error(t('insurance.invalidCreate'));
-      return api('/savings/goals', { method: 'POST', body: { kind: 'insurance', name: name.trim(), contribution_amount: contribution, frequency: 'monthly', max_withdrawal_percent: Number(maxPercent) } });
+      return api('/savings/goals', { method: 'POST', body: { kind: 'insurance', name: name.trim(), contribution_amount: contribution, frequency: 'monthly' } });
     },
     onSuccess: () => { success(); setCreating(false); setName(''); setMonthly(''); setError(null); refresh(); },
     onError: (e) => setError(errorMessage(e, t)),
   });
   const move = useMutation({
     mutationFn: () => {
-      const parsed = parseMoneyInput(amount);
+      const fund = insurance.find((item) => item.id === selected);
+      const parsed = action === 'withdraw_goal' ? Math.floor((fund?.balance ?? 0) * Number(withdrawPercent) / 100) : parseMoneyInput(amount);
       if (!selected || !Number.isSafeInteger(parsed) || parsed <= 0) throw new Error(t('insurance.invalidAmount'));
       if (action === 'withdraw_goal' && !reason.trim()) throw new Error(t('insurance.reasonRequired'));
       return action === 'withdraw_goal'
-        ? api('/savings/withdraw-goal', { method: 'POST', headers: { 'Idempotency-Key': moneyKey() }, body: { goal_id: selected, amount: parsed, reason: reason.trim() } })
+        ? api('/savings/withdraw-goal', { method: 'POST', headers: { 'Idempotency-Key': moneyKey() }, body: { goal_id: selected, amount: parsed, reason: reason.trim(), withdrawal_percent: Number(withdrawPercent) } })
         : api('/savings/contribute', { method: 'POST', headers: { 'Idempotency-Key': moneyKey() }, body: { goal_id: selected, amount: parsed } });
     },
     onSuccess: () => { success(); setMessage(action === 'withdraw_goal' ? t('insurance.withdrawn') : null); setSelected(null); setAmount(''); setReason(''); setError(null); refresh(); },
@@ -66,7 +67,6 @@ export default function InsuranceScreen() {
     {creating ? <Card className="gap-3">
       <Field label={t('insurance.name')} value={name} onChangeText={setName} placeholder={t('insurance.nameHint')} />
       <MoneyField label={t('insurance.monthlyAmount')} value={monthly} onChangeText={setMonthly} placeholder="10,000" />
-      <Dropdown label={t('insurance.maxWithdrawalPercent')} placeholder={t('insurance.maxWithdrawalPercent')} value={maxPercent} options={[25, 50, 75].map((value) => ({ value: String(value), label: `${value}%` }))} onChange={setMaxPercent} />
       <Text size="xs" muted>{t('insurance.recurringHint')}</Text>
       <ErrorText message={error} />
       <Button title={t('insurance.create')} loading={create.isPending} onPress={() => create.mutate()} />
@@ -76,20 +76,22 @@ export default function InsuranceScreen() {
         <Text weight="700">{fund.name}</Text>
         <Text size="xl" weight="700">{formatNumber(fund.balance)} FCFA</Text>
         <Text size="sm" muted>{t('insurance.monthlyPlan', { amount: formatNumber(fund.contribution_amount) })}</Text>
-        <Text size="xs" muted>{t('insurance.capHint', { percent: fund.max_withdrawal_percent })}</Text>
         <View className="gap-1 rounded-xl bg-surface-alt p-3">
           <Text size="sm" muted>{t('insurance.contributedTotal', { amount: formatNumber((transactions.data ?? []).filter((tx) => tx.kind === 'savings_allocate' && tx.goal_id === fund.id).reduce((sum, tx) => sum + Number(tx.amount), 0)) })}</Text>
           <Text size="sm" muted>{t('insurance.usedTotal', { amount: formatNumber((transactions.data ?? []).filter((tx) => tx.kind === 'savings_release' && tx.goal_id === fund.id).reduce((sum, tx) => sum + Number(tx.amount), 0)) })}</Text>
         </View>
         <View className="flex-row gap-2">
           <View className="flex-1"><Button title={t('insurance.addMoney')} variant="ghost" onPress={() => { setSelected(fund.id); setAction('contribute'); setError(null); setMessage(null); }} /></View>
-          <View className="flex-1"><Button title={t('insurance.withdrawNow')} onPress={() => { setSelected(fund.id); setAction('withdraw_goal'); setError(null); setMessage(null); }} /></View>
+          <View className="flex-1"><Button title={t('insurance.withdrawNow')} onPress={() => { setSelected(fund.id); setAction('withdraw_goal'); setWithdrawPercent('50'); setError(null); setMessage(null); }} /></View>
         </View>
       </Card>
     ))}
     {selected ? <Card className="gap-3">
       <Text weight="700">{t(action === 'withdraw_goal' ? 'insurance.withdrawNow' : 'insurance.addMoney')}</Text>
-      <MoneyField label={t('insurance.amount')} value={amount} onChangeText={setAmount} />
+      {action === 'withdraw_goal' ? <>
+        <Dropdown label={t('insurance.withdrawPercent')} placeholder={t('insurance.withdrawPercent')} value={withdrawPercent} options={[25, 50, 75].map((value) => ({ value: String(value), label: `${value}%` }))} onChange={setWithdrawPercent} />
+        <Text size="sm" muted>{t('insurance.withdrawAmount', { amount: formatNumber(Math.floor(((insurance.find((fund) => fund.id === selected)?.balance ?? 0) * Number(withdrawPercent)) / 100)) })}</Text>
+      </> : <MoneyField label={t('insurance.amount')} value={amount} onChangeText={setAmount} />}
       {action === 'withdraw_goal' ? <Field label={t('insurance.reason')} value={reason} onChangeText={setReason} multiline /> : null}
       <ErrorText message={error} />
       <Button title={t(action === 'withdraw_goal' ? 'insurance.withdrawNow' : 'insurance.addMoney')} loading={move.isPending} onPress={() => move.mutate()} />
