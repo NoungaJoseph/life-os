@@ -20,6 +20,8 @@ const goalBody = z.object({
   target_amount: z.number().int().positive().max(100_000_000).optional(),
   contribution_amount: z.number().int().positive().max(10_000_000).optional(),
   frequency: z.enum(['daily', 'weekly', 'monthly']).optional(),
+  withdrawal_delay_days: z.number().int().min(1).max(30).optional(),
+  max_withdrawal_percent: z.number().int().min(1).max(100).optional(),
   target_date: isoDate.optional(),
   locked_until: isoDate.optional(),
 }).strict().superRefine((body, ctx) => {
@@ -105,11 +107,6 @@ savingsRouter.get('/savings', asyncHandler(async (req, res) => {
 
 savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req, res) => {
   const uid = req.userId!;
-  if (req.body.kind === 'personal_fund') {
-    const existing = await adminClient.from('personal_savings_goals').select('id').eq('user_id', uid).eq('kind', 'personal_fund').maybeSingle();
-    if (existing.error) throw new AppError(500, 'SAVINGS_ERROR', 'Could not check for an existing personal fund.');
-    if (existing.data) throw new AppError(409, 'PERSONAL_FUND_EXISTS', 'You already have a personal fund.');
-  }
   const { wallet } = await walletContext(uid, 'sandbox');
   const goalId = randomUUID();
   const contributionAmount = req.body.contribution_amount ?? Math.max(1, Math.round(Number(req.body.target_amount ?? 1000) / 10));
@@ -140,6 +137,8 @@ savingsRouter.post('/savings/goals', validate(goalBody), asyncHandler(async (req
       target_amount: req.body.target_amount ?? null,
       contribution_amount: contributionAmount,
       frequency,
+      ...(req.body.kind === 'personal_fund' ? { withdrawal_delay_days: req.body.withdrawal_delay_days ?? 3 } : {}),
+      ...(req.body.kind === 'insurance' ? { max_withdrawal_percent: req.body.max_withdrawal_percent ?? 50 } : {}),
       ...(req.body.target_date ? { target_date: req.body.target_date } : {}),
       ...(req.body.locked_until ? { locked_until: req.body.locked_until } : {}),
       account_id: account.data.id,
@@ -163,10 +162,9 @@ savingsRouter.get('/savings/withdrawal-requests', asyncHandler(async (req, res) 
 
 savingsRouter.post('/savings/goals/:id/withdrawal-requests', validate(uuidParam, 'params'), asyncHandler(async (req, res) => {
   const body = z.object({ amount: z.number().int().positive().max(100_000_000), reason: z.string().trim().max(300).optional() }).strict().parse(req.body);
-  const goal = await adminClient.from('personal_savings_goals').select('kind').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
+  const goal = await adminClient.from('personal_savings_goals').select('kind,withdrawal_delay_days').eq('id', req.params.id).eq('user_id', req.userId!).maybeSingle();
   if (goal.error) throw new AppError(500, 'SAVINGS_ERROR', 'Could not load the savings fund.');
-  if (!goal.data || !['insurance', 'personal_fund'].includes(goal.data.kind)) throw badRequest('Withdrawal requests are not available for this savings goal');
-  if (goal.data.kind === 'insurance' && !body.reason) throw badRequest('A reason is required for an insurance withdrawal');
+  if (!goal.data || goal.data.kind !== 'personal_fund') throw badRequest('Withdrawal requests are only available for a personal fund');
   const { data, error } = await adminClient.rpc('request_personal_savings_withdrawal', {
     p_user: req.userId!, p_goal: req.params.id, p_amount: body.amount, p_key: moneyKey(req), p_reason: body.reason ?? null,
   });
@@ -210,24 +208,24 @@ for (const action of ['contribute', 'withdraw_goal', 'deposit', 'allocate', 'rel
     const needsGoal = action === 'contribute' || action === 'withdraw_goal' || action === 'allocate' || action === 'release';
     if (needsGoal && !req.body.goal_id) throw badRequest('Choose a savings goal');
     const goalInfo = needsGoal
-      ? await adminClient.from('personal_savings_goals').select('name,kind,account_id').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
+      ? await adminClient.from('personal_savings_goals').select('name,kind,account_id,max_withdrawal_percent').eq('id', req.body.goal_id).eq('user_id', req.userId!).maybeSingle()
       : null;
     if (goalInfo?.error) throw new AppError(500, 'SAVINGS_ERROR', goalInfo.error.message);
     if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' && !req.body.reason?.trim()) {
       throw badRequest('A reason is required for an insurance withdrawal');
     }
-    if ((action === 'withdraw_goal' || action === 'release') && ['insurance', 'personal_fund'].includes(goalInfo?.data?.kind ?? '')) {
-      throw new AppError(409, 'WITHDRAWAL_REQUEST_REQUIRED', 'Request a withdrawal and wait 3 days before moving this money to your wallet.');
+    if (action === 'withdraw_goal' && goalInfo?.data?.kind === 'personal_fund') {
+      throw new AppError(409, 'WITHDRAWAL_REQUEST_REQUIRED', 'Request a withdrawal and wait for its release date before moving this money to your wallet.');
+    }
+    if (action === 'release' && ['insurance', 'personal_fund'].includes(goalInfo?.data?.kind ?? '')) {
+      throw new AppError(409, 'WITHDRAWAL_REQUEST_REQUIRED', 'Use the withdrawal controls for this fund.');
     }
     if (needsGoal && !goalInfo?.data) throw badRequest('Savings goal not found');
-    const { data, error } = await adminClient.rpc('move_personal_savings', {
-      p_user: req.userId!,
-      p_goal: req.body.goal_id ?? null,
-      p_action: action,
-      p_amount: req.body.amount,
-      p_key: moneyKey(req),
-      p_reason: req.body.reason?.trim() ?? null,
-    });
+    const rpc = action === 'withdraw_goal' && goalInfo?.data?.kind === 'insurance' ? 'withdraw_insurance_with_cap' : 'move_personal_savings';
+    const rpcArgs = rpc === 'withdraw_insurance_with_cap'
+      ? { p_user: req.userId!, p_goal: req.body.goal_id, p_amount: req.body.amount, p_key: moneyKey(req), p_reason: req.body.reason?.trim() ?? '' }
+      : { p_user: req.userId!, p_goal: req.body.goal_id ?? null, p_action: action, p_amount: req.body.amount, p_key: moneyKey(req), p_reason: req.body.reason?.trim() ?? null };
+    const { data, error } = await adminClient.rpc(rpc, rpcArgs);
     if (error) {
       const insufficient = /insufficient/i.test(error.message);
       const locked = /locked/i.test(error.message);

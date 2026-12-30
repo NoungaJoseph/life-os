@@ -8,6 +8,8 @@ export type SavingsGoal = {
   target_date: string | null;
   locked_until: string | null;
   unlocked_at: string | null;
+  withdrawal_delay_days: number;
+  max_withdrawal_percent: number;
   balance: number;
   remaining: number;
   progress_pct: number;

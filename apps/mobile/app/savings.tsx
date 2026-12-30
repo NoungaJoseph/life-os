@@ -123,7 +123,7 @@ export default function Savings() {
 
   const s = q.data;
   const regularGoals = s.goals.filter((g) => g.kind === 'goal');
-  const personalFund = s.goals.find((g) => g.kind === 'personal_fund');
+  const personalFunds = s.goals.filter((g) => g.kind === 'personal_fund');
   const quickDates = [
     { key: 'quick1m', date: addDays(today, 30) },
     { key: 'quick2m', date: addDays(today, 60) },
@@ -157,10 +157,15 @@ export default function Savings() {
 
       <Card className="gap-2.5">
         <Text weight="700">{t('savings.personalFund')}</Text>
-        <Text size="sm" muted>{personalFund ? `${formatNumber(personalFund.balance)} FCFA · ${t('savings.weeklyPlan', { amount: formatNumber(personalFund.contribution_amount) })}` : t('savings.personalFundHint')}</Text>
+        <Text size="sm" muted>{t('savings.personalFundHint')}</Text>
         <Text size="xs" muted>{t('savings.withdrawalDelayHint')}</Text>
-        <Button title={t(personalFund ? 'savings.openPersonalFund' : 'savings.setupPersonalFund')} variant="ghost" icon="wallet-outline" onPress={() => router.push('/personal-fund')} />
+        <Button title={t('savings.setupPersonalFund')} variant="ghost" icon="add-circle-outline" onPress={() => router.push('/personal-fund')} />
       </Card>
+      {personalFunds.map((fund) => <Card key={fund.id} className="gap-2" onPress={() => router.push({ pathname: '/personal-fund', params: { id: fund.id } })}>
+        <View className="flex-row items-center justify-between"><Text weight="700" style={{ flex: 1 }}>{fund.name}</Text><Ionicons name="chevron-forward" size={18} color={th.textSecondary} /></View>
+        <Text size="xl" weight="700">{formatNumber(fund.balance)} FCFA</Text>
+        <Text size="xs" muted>{t('savings.planSummary', { amount: formatNumber(fund.contribution_amount), frequency: t(`savings.frequency.${fund.frequency}`), days: fund.withdrawal_delay_days })}</Text>
+      </Card>)}
 
       <SectionHeader title={t('savings.goals')} action={t('savings.newGoal')} onAction={() => setCreating(!creating)} />
 

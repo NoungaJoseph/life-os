@@ -9,6 +9,8 @@ export interface RawSavingsGoalRow {
   target_date?: string | null;
   locked_until?: string | null;
   unlocked_at?: string | null;
+  withdrawal_delay_days?: number | string | null;
+  max_withdrawal_percent?: number | string | null;
   account_id: string;
   created_at?: string;
 }
@@ -24,6 +26,8 @@ export interface SavingsGoalView {
   target_date: string | null;
   locked_until: string | null;
   unlocked_at: string | null;
+  withdrawal_delay_days: number;
+  max_withdrawal_percent: number;
   account_id: string;
   balance: number;
   remaining: number;
@@ -56,6 +60,8 @@ export function buildSavingsGoalView(row: RawSavingsGoalRow, balance: number, no
     target_date: row.target_date ?? null,
     locked_until: row.locked_until ?? null,
     unlocked_at: row.unlocked_at ?? null,
+    withdrawal_delay_days: Math.min(30, Math.max(1, Number(row.withdrawal_delay_days) || 3)),
+    max_withdrawal_percent: Math.min(100, Math.max(1, Number(row.max_withdrawal_percent) || 50)),
     account_id: row.account_id,
     balance: safeBalance,
     remaining,
@@ -67,14 +73,20 @@ export function buildSavingsGoalView(row: RawSavingsGoalRow, balance: number, no
 }
 
 export function validateGoalWithdrawal(
-  goal: { target_amount: number | null; kind?: 'goal' | 'insurance' | 'personal_fund'; balance: number; unlocked_at?: string | null },
+  goal: { target_amount: number | null; kind?: 'goal' | 'insurance' | 'personal_fund'; balance: number; unlocked_at?: string | null; max_withdrawal_percent?: number | null },
   amount: number,
-): { ok: true } | { ok: false; code: 'LOCKED' | 'INSUFFICIENT' | 'INVALID' | 'REQUEST_REQUIRED'; message: string } {
+): { ok: true } | { ok: false; code: 'LOCKED' | 'INSUFFICIENT' | 'INVALID' | 'LIMIT' | 'REQUEST_REQUIRED'; message: string } {
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     return { ok: false, code: 'INVALID', message: 'Enter a valid whole amount above zero.' };
   }
-  if (goal.kind === 'insurance' || goal.kind === 'personal_fund') {
-    return { ok: false, code: 'REQUEST_REQUIRED', message: 'Request a withdrawal and wait three days before moving this money to your wallet.' };
+  if (goal.kind === 'personal_fund') {
+    return { ok: false, code: 'REQUEST_REQUIRED', message: 'Request a withdrawal and wait for its configured release date before moving this money to your wallet.' };
+  }
+  if (goal.kind === 'insurance') {
+    const percent = Math.min(100, Math.max(1, goal.max_withdrawal_percent ?? 50));
+    const limit = Math.floor(goal.balance * percent / 100);
+    if (amount > limit) return { ok: false, code: 'LIMIT', message: `Insurance withdrawals are limited to ${percent}% of the current balance (${limit} FCFA).` };
+    return { ok: true };
   }
   const unlocked = Boolean(goal.unlocked_at) || (goal.target_amount !== null && goal.balance >= goal.target_amount);
   if (!unlocked) {
