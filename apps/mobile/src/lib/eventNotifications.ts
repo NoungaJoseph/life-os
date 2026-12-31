@@ -71,7 +71,7 @@ export function syncCalendarEventNotifications(
 
       await cancelScheduledMatching((req) => {
         const data = req.content.data as { route?: string; kind?: string } | undefined;
-        return req.identifier.startsWith(EVENT_NOTIF_PREFIX) || (data?.route === '/(tabs)/planner' && data?.kind !== 'test');
+        return req.identifier.startsWith(EVENT_NOTIF_PREFIX) || (data?.route === '/(tabs)/planner' && Boolean((data as { eventId?: string } | undefined)?.eventId));
       });
 
       const perm = await ensureLocalNotificationPermission({ requestIfNeeded });

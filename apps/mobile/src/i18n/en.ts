@@ -172,6 +172,7 @@ const base = {
       lunchTitle: 'Lunch check-in', lunchBody: 'Quick check: what did you have for lunch?',
       dinnerTitle: 'Dinner check-in', dinnerBody: 'Quick check: did you take your planned dinner?',
       monthlyTitle: 'Your monthly life report is ready', monthlyBody: 'Review your growth across every life area and download your PDF report.',
+      habitTitle: 'Habit reminder', habitBody: 'Time for {{name}}.', taskTitle: 'Task due today', taskBody: '{{name}} is on your list for today.',
     },
     morningPopup: {
       eyebrow: 'MORNING PLAN', title: 'Set your plan for today',

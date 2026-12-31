@@ -25,10 +25,11 @@ const makeSchema = (t: TFunction) => z.object({
   days_of_week: z.array(z.number()).optional(),
   target_per_period: z.number().int().min(1).max(31),
   preferred_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, t('newHabit.errors.time')).optional().or(z.literal('')),
+  reminder_enabled: z.boolean(),
   life_area_id: z.string().uuid().optional(),
 });
 type Form = z.infer<ReturnType<typeof makeSchema>>;
-type HabitRow = { id: string; name: string; description: string | null; frequency: Form['frequency']; days_of_week: number[] | null; target_per_period: number; preferred_time: string | null; life_area_id: string | null };
+type HabitRow = { id: string; name: string; description: string | null; frequency: Form['frequency']; days_of_week: number[] | null; target_per_period: number; preferred_time: string | null; reminder_enabled: boolean; life_area_id: string | null };
 
 export default function NewHabit() {
   const { t } = useTranslation();
@@ -41,11 +42,11 @@ export default function NewHabit() {
   const [error, setError] = useState<string | null>(null);
   const schema = useMemo(() => makeSchema(t), [t]);
   const { control, handleSubmit, setValue, watch, reset } = useForm<Form>({
-    resolver: zodResolver(schema), defaultValues: { name: '', description: '', frequency: 'daily', days_of_week: [], target_per_period: 1, preferred_time: '' },
+    resolver: zodResolver(schema), defaultValues: { name: '', description: '', frequency: 'daily', days_of_week: [], target_per_period: 1, preferred_time: '', reminder_enabled: false },
   });
   useEffect(() => {
     if (!habit.data) return;
-    reset({ name: habit.data.name, description: habit.data.description ?? '', frequency: habit.data.frequency, days_of_week: habit.data.days_of_week ?? [], target_per_period: habit.data.target_per_period, preferred_time: habit.data.preferred_time ?? '', life_area_id: habit.data.life_area_id ?? undefined });
+    reset({ name: habit.data.name, description: habit.data.description ?? '', frequency: habit.data.frequency, days_of_week: habit.data.days_of_week ?? [], target_per_period: habit.data.target_per_period, preferred_time: habit.data.preferred_time ?? '', reminder_enabled: habit.data.reminder_enabled, life_area_id: habit.data.life_area_id ?? undefined });
   }, [habit.data, reset]);
   const freq = watch('frequency');
   const days = watch('days_of_week') ?? [];
@@ -54,7 +55,7 @@ export default function NewHabit() {
 
   const create = useMutation({
     mutationFn: (f: Form) => api(editingId ? `/habits/${editingId}` : '/habits', { method: editingId ? 'PATCH' : 'POST', body: {
-      name: f.name, frequency: f.frequency, target_per_period: f.target_per_period,
+      name: f.name, frequency: f.frequency, target_per_period: f.target_per_period, reminder_enabled: f.reminder_enabled,
       ...(editingId ? { description: f.description || null, days_of_week: f.frequency === 'custom' ? f.days_of_week : null, preferred_time: f.preferred_time || null, life_area_id: f.life_area_id || null } : {}),
       ...(!editingId && f.description ? { description: f.description } : {}),
       ...(!editingId && f.frequency === 'custom' ? { days_of_week: f.days_of_week } : {}),
@@ -93,6 +94,7 @@ export default function NewHabit() {
       <Controller control={control} name="preferred_time" render={({ field, fieldState }) => (
         <TimeField label={t('newHabit.preferredTime')} value={field.value ?? ''} onChange={field.onChange} error={fieldState.error?.message} />
       )} />
+      <Chip label={t('newHabit.reminderEnabled')} selected={watch('reminder_enabled')} onPress={() => setValue('reminder_enabled', !watch('reminder_enabled'))} />
       {(areas.data ?? []).length > 0 && (
         <Dropdown label={t('newHabit.area')} value={areaId} placeholder={t('newHabit.noArea')} options={[{ value: '', label: t('newHabit.noArea') }, ...(areas.data ?? []).map((area) => ({ value: area.id, label: area.name }))]} onChange={(value) => setValue('life_area_id', value || undefined)} />
       )}

@@ -178,6 +178,7 @@ const base: Deep<BaseCatalog> = {
       lunchTitle: 'Suivi du déjeuner', lunchBody: 'Petit point : qu’avez-vous pris pour le déjeuner ?',
       dinnerTitle: 'Suivi du dîner', dinnerBody: 'Petit point : avez-vous pris votre dîner prévu ?',
       monthlyTitle: 'Votre rapport mensuel est prêt', monthlyBody: 'Consultez votre progression et téléchargez votre rapport PDF.',
+      habitTitle: 'Rappel d’habitude', habitBody: 'C’est le moment de {{name}}.', taskTitle: 'Tâche prévue aujourd’hui', taskBody: '{{name}} est à faire aujourd’hui.',
     },
     morningPopup: {
       eyebrow: 'PLAN DU MATIN', title: 'Préparez votre journée',

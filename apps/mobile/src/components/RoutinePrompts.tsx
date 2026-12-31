@@ -11,6 +11,8 @@ import { isEveningPromptDue, syncEveningCheckinNotification, useEveningCheckinSt
 import { localDateKey } from '../lib/eveningCheckinLogic';
 import { makeEventReminderCopy, syncCalendarEventNotifications } from '../lib/eventNotifications';
 import { syncGoalNotifications } from '../lib/goalNotifications';
+import { syncHabitNotifications, ReminderHabit } from '../lib/habitNotifications';
+import { syncTaskNotifications, ReminderTask } from '../lib/taskNotifications';
 import { ensureLocalNotificationPermission } from '../lib/notificationsSetup';
 import { enablePush } from '../lib/push';
 import {
@@ -112,21 +114,28 @@ export function RoutinePrompts({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const handleTap = (data: { route?: string; meal?: string; tab?: string; date?: string } | undefined) => {
-      if (!data?.route) return;
-      if (data.route === '/morning-plan') {
+    const handleTap = (data: { route?: string; kind?: string; meal?: string; tab?: string; date?: string } | undefined) => {
+      const route = data?.route ?? (data?.kind === 'group_savings' ? '/groups' : data?.kind === 'scheduled_budget' ? '/finance' : undefined);
+      if (!data || !route) return;
+      if (route === '/morning-plan') {
         router.push(data.meal ? { pathname: '/morning-plan', params: { meal: data.meal } } : '/morning-plan');
-      } else if (data.route === '/review') {
+      } else if (route === '/review') {
         router.push(data.tab ? { pathname: '/review', params: { tab: data.tab } } : '/review');
-      } else if (data.route === '/(tabs)/planner') {
+      } else if (route === '/(tabs)/planner') {
         router.push(data.date ? { pathname: '/(tabs)/planner', params: { date: data.date } } : '/(tabs)/planner');
-      } else if (data.route === '/evening-checkin') {
+      } else if (route === '/evening-checkin') {
         router.push('/evening-checkin');
+      } else if (route === '/module/reminders') {
+        router.push('/module/reminders');
+      } else if (route === '/groups') {
+        router.push('/groups');
+      } else if (route === '/finance') {
+        router.push('/finance');
       }
     };
     void Notifications.getLastNotificationResponseAsync().then((response) => {
       const data = response?.notification.request.content.data as any;
-      if (data?.route === '/morning-plan' || data?.route === '/review' || data?.route === '/(tabs)/planner' || data?.route === '/evening-checkin') {
+      if (data?.route === '/morning-plan' || data?.route === '/review' || data?.route === '/(tabs)/planner' || data?.route === '/evening-checkin' || data?.route === '/module/reminders' || data?.route === '/groups' || data?.route === '/finance' || data?.kind === 'group_savings' || data?.kind === 'scheduled_budget') {
         void Notifications.clearLastNotificationResponseAsync();
         handleTap(data);
       }
@@ -145,6 +154,8 @@ export function RoutinePrompts({ active }: { active: boolean }) {
     enabled: active,
   });
   const goalsQ = useQuery({ queryKey: ['goals', 'overview'], queryFn: () => api<GoalView[]>('/goals-overview'), enabled: active });
+  const habitsQ = useQuery({ queryKey: ['habits'], queryFn: () => api<ReminderHabit[]>('/habits'), enabled: active });
+  const tasksQ = useQuery({ queryKey: ['tasks', 'open'], queryFn: () => api<ReminderTask[]>('/tasks?status=open&pageSize=200'), enabled: active });
 
   useEffect(() => {
     if (!active || !eventsQ.data) return;
@@ -160,6 +171,14 @@ export function RoutinePrompts({ active }: { active: boolean }) {
         : t('goalReminder.body', { goal: goal.title }),
     });
   }, [active, permReady, goalsQ.data, t]);
+  useEffect(() => {
+    if (!active || !habitsQ.data) return;
+    void syncHabitNotifications(habitsQ.data, { channelName: t('ui.push.channel'), title: t('routine.notif.habitTitle'), body: (name) => t('routine.notif.habitBody', { name }) });
+  }, [active, permReady, habitsQ.data, t]);
+  useEffect(() => {
+    if (!active || !tasksQ.data) return;
+    void syncTaskNotifications(tasksQ.data, { channelName: t('ui.push.channel'), title: t('routine.notif.taskTitle'), body: (name) => t('routine.notif.taskBody', { name }) });
+  }, [active, permReady, tasksQ.data, t]);
   const mealTimes = {
     breakfast: routine.breakfastTime,
     lunch: routine.lunchTime,

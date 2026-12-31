@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,9 @@ import { api } from '../src/lib/api';
 import { errorMessage } from '../src/lib/errors';
 import { setEveningCheckinPrefs, syncEveningCheckinNotification, useEveningCheckinState } from '../src/lib/eveningCheckin';
 import { makeEventReminderCopy, syncCalendarEventNotifications } from '../src/lib/eventNotifications';
+import { syncGoalNotifications } from '../src/lib/goalNotifications';
+import { ReminderHabit, syncHabitNotifications } from '../src/lib/habitNotifications';
+import { ReminderTask, syncTaskNotifications } from '../src/lib/taskNotifications';
 import { sendTestNotification } from '../src/lib/notificationsSetup';
 import { enablePush } from '../src/lib/push';
 import {
@@ -21,7 +25,7 @@ import {
 import { signOutDevice } from '../src/lib/signOut';
 import { useSession } from '../src/lib/session';
 import { resetTutorial } from '../src/lib/tutorial';
-import { CalendarEvent, Profile } from '../src/lib/types';
+import { CalendarEvent, GoalView, Profile } from '../src/lib/types';
 import { spacing } from '../src/theme/tokens';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -63,12 +67,20 @@ export default function Settings() {
       const events =
         qc.getQueryData<CalendarEvent[]>(['calendar-events', 'upcoming']) ??
         (await api<CalendarEvent[]>('/calendar-events?pageSize=100').catch(() => []));
-      await Promise.all([
+      const [goals, habits, tasks] = await Promise.all([
+        api<GoalView[]>('/goals-overview').catch(() => []),
+        api<ReminderHabit[]>('/habits').catch(() => []),
+        api<ReminderTask[]>('/tasks?status=open&pageSize=200').catch(() => []),
+      ]);
+      const results = await Promise.all([
         syncEveningCheckinNotification(tr('eveningCheckin.notifTitle'), tr('eveningCheckin.notifBody'), true),
         syncRoutineNotifications(routineCopy(), true),
         syncCalendarEventNotifications(events, makeEventReminderCopy(tr), true),
+        syncGoalNotifications(goals, { channelName: tr('ui.push.channel'), title: (goal) => goal.measurement_type === 'currency' ? tr('goalReminder.financialTitle') : tr('goalReminder.title'), body: (goal) => goal.measurement_type === 'currency' ? tr('goalReminder.financialBody', { amount: goal.checkin_value ?? '', goal: goal.title }) : tr('goalReminder.body', { goal: goal.title }) }, true),
+        syncHabitNotifications(habits, { channelName: tr('ui.push.channel'), title: tr('routine.notif.habitTitle'), body: (name) => tr('routine.notif.habitBody', { name }) }, true),
+        syncTaskNotifications(tasks, { channelName: tr('ui.push.channel'), title: tr('routine.notif.taskTitle'), body: (name) => tr('routine.notif.taskBody', { name }) }, true),
       ]);
-      return 'done';
+      return results.some((result) => result === 'denied') ? 'partial' : 'done';
     },
     onSuccess: (status) => {
       if (status === 'done') {
@@ -76,6 +88,8 @@ export default function Settings() {
         setLocalMsg(tr('settingsPage.localNotifDone'));
       } else if (status === 'web') {
         setLocalMsg(tr('ui.push.web'));
+      } else if (status === 'partial') {
+        setLocalMsg(tr('settingsPage.localNotifPartial'));
       } else {
         setLocalMsg(tr('ui.push.blocked'));
       }
@@ -128,7 +142,7 @@ export default function Settings() {
   });
   const del = useMutation({
     mutationFn: () => api('/me', { method: 'DELETE', body: { confirm: 'DELETE' } }),
-    onSuccess: async () => { await signOutDevice(); router.replace('/login'); },
+    onSuccess: async () => { await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined); await Notifications.dismissAllNotificationsAsync().catch(() => undefined); await signOutDevice(); router.replace('/login'); },
     onError: (e) => setErr(errorMessage(e, tr)),
   });
   const askDelete = () => {

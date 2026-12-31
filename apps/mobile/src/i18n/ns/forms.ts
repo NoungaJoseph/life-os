@@ -12,7 +12,7 @@ export const formsEn = {
   },
   newHabit: {
     title: 'New habit', subtitle: 'Small and repeatable beats big and occasional', habit: 'Habit', habitPlaceholder: 'e.g. Read for 20 minutes',
-    often: 'How often?', timesPerWeek: 'Times per week', timesPerMonth: 'Times per month', preferredTime: 'Preferred time (optional)',
+    often: 'How often?', timesPerWeek: 'Times per week', timesPerMonth: 'Times per month', preferredTime: 'Reminder time (optional)', reminderEnabled: 'Remind me about this habit',
     area: 'Life area (optional)', noArea: 'No life area', why: 'Why does it matter? (optional)', create: 'Create habit', editTitle: 'Edit habit', saveChanges: 'Save changes', delete: 'Delete permanently', deleteTitle: 'Delete this habit?', deleteConfirm: 'This permanently deletes the habit and its completion history.',
     freq: { daily: 'Every day', weekdays: 'Weekdays', custom: 'Pick days', weekly: 'Weekly', monthly: 'Monthly' },
     days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
@@ -143,7 +143,7 @@ export const formsFr: typeof formsEn = {
   },
   newHabit: {
     title: 'Nouvelle habitude', subtitle: 'Petit et régulier vaut mieux que grand et occasionnel', habit: 'Habitude', habitPlaceholder: 'ex. Lire 20 minutes',
-    often: 'À quelle fréquence ?', timesPerWeek: 'Fois par semaine', timesPerMonth: 'Fois par mois', preferredTime: 'Heure préférée (facultatif)',
+    often: 'À quelle fréquence ?', timesPerWeek: 'Fois par semaine', timesPerMonth: 'Fois par mois', preferredTime: 'Heure du rappel (facultatif)', reminderEnabled: 'Me rappeler cette habitude',
     area: 'Domaine de vie (facultatif)', noArea: 'Aucun domaine de vie', why: 'Pourquoi est-ce important ? (facultatif)', create: "Créer l'habitude",
     editTitle: "Modifier l'habitude", saveChanges: 'Enregistrer les modifications', delete: 'Supprimer definitivement', deleteTitle: "Supprimer cette habitude ?", deleteConfirm: "Cette action supprime l'habitude et son historique de suivi.",
     freq: { daily: 'Tous les jours', weekdays: 'En semaine', custom: 'Choisir les jours', weekly: 'Chaque semaine', monthly: 'Chaque mois' },

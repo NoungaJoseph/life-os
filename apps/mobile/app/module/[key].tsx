@@ -105,10 +105,10 @@ export default function ModuleScreen() {
 
   return (
     <Screen bottomPad={40} onRefresh={() => { void list.refetch(); }} refreshing={list.isRefetching}>
-      <Header title={tr(def.title)} subtitle={tr(def.subtitle)} back right={
+      <Header title={tr(def.title)} subtitle={tr(def.subtitle)} back right={def.key === 'water' ? undefined : (
         <Press label={open ? tr('modules.closeForm') : tr('modules.addTo', { title: tr(def.title) })} onPress={() => { setOpen((o) => !o); setError(null); }}>
           <IconBadge icon={open ? 'close' : 'add'} tone="accent" />
-        </Press>} />
+        </Press>)} />
 
       {def.key === 'water' ? (() => {
         const target = Number(waterSettings.data?.settings.target_ml ?? 2000);
@@ -117,7 +117,7 @@ export default function ModuleScreen() {
           <View className="flex-row items-center justify-between"><Text weight="700">{tr('modules.water.today')}</Text><Text size="sm" muted>{formatNumber(consumed)} / {formatNumber(target)} ml</Text></View>
           <ProgressBar value={target ? consumed / target : 0} tone={consumed >= target ? 'success' : 'info'} />
           <Text size="xs" muted>{tr('modules.water.targetBody')}</Text>
-          <Row>{[250,500].map((amount) => <Button key={amount} title={`+${amount} ml`} variant="ghost" loading={quickWater.isPending} onPress={() => quickWater.mutate(amount)} />)}</Row>
+          <Row><Button title={tr('modules.water.addGlass')} icon="water-outline" variant="ghost" loading={quickWater.isPending} onPress={() => quickWater.mutate(250)} /><Button title={tr('modules.water.addLargeGlass')} icon="water" variant="ghost" loading={quickWater.isPending} onPress={() => quickWater.mutate(350)} /></Row>
           <View className="flex-row items-center gap-2"><View className="flex-1"><Field label={tr('modules.water.setTarget')} value={waterTargetInput} onChangeText={setWaterTargetInput} keyboardType="number-pad" placeholder={String(target)} /></View><Button title={tr('modules.water.saveTarget')} loading={saveWaterTarget.isPending} onPress={() => saveWaterTarget.mutate()} /></View>
           <ErrorText message={error} />
         </Card>;
@@ -150,7 +150,7 @@ export default function ModuleScreen() {
         <Text size="xs" muted>{tr('nutritionProfile.estimateNote')}</Text>
       </Card> : null}
 
-      {open && (
+      {open && def.key !== 'water' && (
         <FadeIn>
           <Card className="gap-[16px]">
             {def.key === 'budgets' ? <Text size="sm" muted>{tr('modules.budgets.howItWorks')}</Text> : null}
@@ -200,7 +200,7 @@ export default function ModuleScreen() {
       {def.key === 'budgets' && !open ? <Text size="sm" muted>{tr('modules.budgets.howItWorks')}</Text> : null}
 
       {list.isLoading ? <Loading /> : list.error ? <ErrorState message={errorMessage(list.error, tr)} onRetry={() => void list.refetch()} />
-        : (list.data ?? []).length === 0 ? <EmptyState icon={def.icon} title={tr('modules.emptyTitle', { title: tr(def.title).toLowerCase() })} body={tr(def.emptyBody)} action={tr('modules.addFirst')} onAction={() => setOpen(true)} />
+        : (list.data ?? []).length === 0 ? (def.key === 'water' ? null : <EmptyState icon={def.icon} title={tr('modules.emptyTitle', { title: tr(def.title).toLowerCase() })} body={tr(def.emptyBody)} action={tr('modules.addFirst')} onAction={() => setOpen(true)} />)
         : (list.data ?? []).map((r, i) => {
           const label = String(r[def.titleKey] ?? tr(def.title));
           const locked = def.readOnlyBuiltIn && !r.user_id;

@@ -9,6 +9,7 @@ import { summarizeDebts, summarizeFinance } from '../services/finance';
 import { asyncHandler } from '../utils/asyncHandler';
 import { dbFail } from '../utils/dbError';
 import { AppError, notFound } from '../utils/errors';
+import { logger } from '../utils/logger';
 import { ok } from '../utils/response';
 import { isoDate, uuidParam } from '../validators/schemas';
 
@@ -242,7 +243,22 @@ modulesRouter.get('/me/export', asyncHandler(async (req, res) => {
 }));
 
 modulesRouter.delete('/me', validate(z.object({ confirm: z.literal('DELETE') }).strict()), asyncHandler(async (req, res) => {
-  const { error } = await adminClient.auth.admin.deleteUser(req.userId!); // cascades to profiles and every user table
-  if (error) throw new AppError(500, 'DELETE_FAILED', 'Could not delete the account. Try again.');
+  const [accounts, pendingPayments] = await Promise.all([
+    adminClient.from('ledger_accounts').select('balance').eq('user_id', req.userId!),
+    adminClient.from('payment_requests').select('id').eq('user_id', req.userId!).in('status', ['pending', 'processing']).limit(1),
+  ]);
+  if (accounts.error) throw dbFail(accounts.error);
+  if (pendingPayments.error) throw dbFail(pendingPayments.error);
+  if ((accounts.data ?? []).some((account: any) => Number(account.balance) !== 0)) {
+    throw new AppError(409, 'ACCOUNT_HAS_BALANCE', 'Move or withdraw all remaining wallet and savings balances before deleting your account.');
+  }
+  if (pendingPayments.data?.length) {
+    throw new AppError(409, 'ACCOUNT_HAS_PENDING_PAYMENT', 'Wait for pending deposits or withdrawals to finish before deleting your account.');
+  }
+  const { error } = await adminClient.auth.admin.deleteUser(req.userId!);
+  if (error) {
+    logger.error({ userId: req.userId, error: error.message }, 'account deletion failed');
+    throw new AppError(500, 'DELETE_FAILED', 'Could not delete the account. Your financial records were not removed. Try again or contact support.');
+  }
   ok(res, { deleted: true });
 }));

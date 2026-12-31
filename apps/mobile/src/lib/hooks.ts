@@ -24,7 +24,7 @@ export const useInsights = () => {
 /** Everything derived from tasks, habits or goals must refresh together so numbers never disagree. */
 export function useRefreshAll() {
   const qc = useQueryClient();
-  return () => Promise.all(['dashboard', 'goals', 'insights', 'tasks', 'calendar-events', 'journal', 'vault'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(['dashboard', 'goals', 'insights', 'tasks', 'habits', 'calendar-events', 'journal', 'vault'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 /** One-tap task completion with an optimistic update. */

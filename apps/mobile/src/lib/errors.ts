@@ -23,6 +23,9 @@ export function errorMessage(e: unknown, t: TFunction): string {
       case 'AI_UNAVAILABLE': case 'AI_BAD_OUTPUT': return t('common.errors.aiUnavailable');
       case 'GOAL_LOCKED': return t('savings.lockedError');
       case 'INSUFFICIENT_FUNDS': return t('savings.notEnoughWallet');
+      case 'ACCOUNT_HAS_BALANCE': return t('settingsPage.deleteBalance');
+      case 'ACCOUNT_HAS_PENDING_PAYMENT': return t('settingsPage.deletePendingPayment');
+      case 'DELETE_FAILED': return t('settingsPage.deleteFailed');
       case 'DAILY_LIMIT': return t('wallet.dailyLimit');
       case 'PROVIDER_UNAVAILABLE': return e.message || t('wallet.providerUnavailable');
     }
